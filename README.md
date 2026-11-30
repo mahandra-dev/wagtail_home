@@ -9,6 +9,44 @@ and shared StreamField blocks.
 - **Database:** PostgreSQL 17 via psycopg 3
 - **Config:** environment variables (`django-environ`), see `.env.example`
 
+## Course project
+
+**Track 4 — own project:** extract one isolated module, refactor it and cover it with contracts.
+
+### User pain
+
+Small organisations (a studio, a workshop, a consultancy) run their site without an in-house
+developer. Editors must be able to change site navigation themselves, safely: no broken links,
+no hidden or unpublished pages leaking into menus, no menus nested so deep they break on mobile.
+Today the menu logic is split between `navigation/` (models) and a template tag in `core/`
+(rendering and active state), so it can only be used from templates and its rules are implicit.
+
+### Isolated module: navigation service
+
+The navigation module becomes a self-contained service with an explicit contract:
+
+- `navigation/services.py` — a pure entry point, `get_menu_links(slug, current_page, request)`,
+  returning typed `NavLink` DTOs. It owns all menu rules: exactly one link target (page **or**
+  URL), one nesting level, visibility (`live` and `show_in_menus`), active / ancestor state.
+- `{% menu %}` becomes a thin adapter over the service; templates no longer contain logic.
+- Contract tests in `tests/contracts/` pin the public behaviour: DTO shape, validation errors,
+  visibility, active-state rules, unknown slug returns `[]`, and a fixed query count (no N+1).
+
+The same service will later be reused by an API and an MCP server, which is why it must not
+depend on templates.
+
+### Roadmap (5 weeks)
+
+| Week | Focus | Deliverable |
+| :--- | :--- | :--- |
+| **W1** | Skeleton | Wagtail + Postgres, page types, menus, Docker, `make ci`, agent context (`AGENTS.md`, `context/`) |
+| **W2** | Core module + tests | Navigation extracted into `navigation/services.py`, template tag as adapter, contract tests |
+| **W3** | LLM | Editor assistant in the admin: suggests menu structure and link titles from the page tree, validated by the service contract |
+| **W4** | RAG + MCP | RAG over published page content for an on-site Q&A widget; MCP server exposing pages and menus (read, draft changes) via the navigation service |
+| **W5** | Evals | Labelled dataset for Q&A answers and menu suggestions, automated eval run in CI, quality report |
+
+**Status:** W1 done (this PR). W2 is next.
+
 ## Quick start
 
 Requirements: `uv` and Docker (for PostgreSQL).
