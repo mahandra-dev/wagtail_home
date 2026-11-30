@@ -28,6 +28,7 @@ def clean(self):
         msg = "Choose either a page or an external URL, not both."
         raise ValidationError({"link_page": msg, "link_url": msg})
 
+
 # StructBlocks: override clean(value), raise StructBlockValidationError
 raise StructBlockValidationError(
     block_errors={"page": ErrorList([ValidationError(msg)]), "url": ErrorList([...])}
