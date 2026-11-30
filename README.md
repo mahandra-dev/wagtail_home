@@ -45,7 +45,7 @@ depend on templates.
 | **W4** | RAG + MCP | RAG over published page content for an on-site Q&A widget; MCP server exposing pages and menus (read, draft changes) via the navigation service |
 | **W5** | Evals | Labelled dataset for Q&A answers and menu suggestions, automated eval run in CI, quality report |
 
-**Status:** W1 done (this PR). W2 is next.
+**Status:** W1 and W2 done. Module spec: [docs/specs/01-core-module.md](docs/specs/01-core-module.md).
 
 ## Quick start
 

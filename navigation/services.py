@@ -1,20 +1,20 @@
-"""Menu rendering.
+"""Navigation service: the public entry point for building menus.
 
-{% menu "main" %}
-{% menu "footer" template="navigation/footer_menu.html" %}
+All menu rules live here (visibility, one nesting level, active state), so any caller —
+the `{% menu %}` template tag today, an API or MCP server later — gets the same result.
+This module must not depend on `django.template`. Contract: docs/specs/01-core-module.md.
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
-from django import template
-from django.template.loader import render_to_string
-from wagtail.models import Page
+from navigation.models import LinkFields, Menu
 
-from navigation.models import Menu
-
-register = template.Library()
-
-DEFAULT_TEMPLATE = "navigation/menu.html"
+if TYPE_CHECKING:
+    from django.http import HttpRequest
+    from wagtail.models import Page
 
 
 @dataclass
@@ -24,14 +24,14 @@ class NavLink:
     open_in_new_tab: bool = False
     is_current: bool = False  # this exact page is being viewed
     is_ancestor: bool = False  # the viewed page lives below this one
-    children: list["NavLink"] = field(default_factory=list)
+    children: list[NavLink] = field(default_factory=list)
 
     @property
-    def is_active(self):
+    def is_active(self) -> bool:
         return self.is_current or self.is_ancestor
 
     @property
-    def aria_current(self):
+    def aria_current(self) -> str | None:
         """'page' for the current page, 'true' for the active section, else None."""
         if self.is_current:
             return "page"
@@ -40,7 +40,9 @@ class NavLink:
         return None
 
 
-def _build_link(item, current_page, request):
+def _build_link(
+    item: LinkFields, current_page: Page | None, request: HttpRequest | None
+) -> NavLink:
     link = NavLink(
         title=item.title,
         url=item.get_url(request),
@@ -57,7 +59,13 @@ def _build_link(item, current_page, request):
     return link
 
 
-def get_menu_links(slug, current_page=None, request=None):
+def get_menu_links(
+    slug: str,
+    *,
+    current_page: Page | None = None,
+    request: HttpRequest | None = None,
+) -> list[NavLink]:
+    """Return the visible links of menu `slug`, or [] if there is no such menu."""
     menu = (
         Menu.objects.filter(slug=slug)
         .prefetch_related("menu_items__link_page", "menu_items__sub_items__link_page")
@@ -78,16 +86,3 @@ def get_menu_links(slug, current_page=None, request=None):
             link.is_ancestor = True
         links.append(link)
     return links
-
-
-@register.simple_tag(takes_context=True)
-def menu(context, slug, template=DEFAULT_TEMPLATE):
-    request = context.get("request")
-    current_page = context.get("page")
-    if not isinstance(current_page, Page):
-        current_page = None
-    links = get_menu_links(slug, current_page=current_page, request=request)
-    return render_to_string(
-        template,
-        {"menu_slug": slug, "links": links, "request": request},
-    )

@@ -87,7 +87,8 @@ For in-depth details, see the [`context/`](./context/) directory:
 | `navigation/models.py` | `Menu` snippet, `MenuItem`, `SubMenuItem`, `LinkFields` (in-degree 5) | Core Hub |
 | `home/models.py` | `HomePage`, `StandardPage`, `ContactPage`, `FormField` | Core Hub |
 | `core/blocks.py` | Shared StreamField blocks (`BaseStreamBlock`) | Core Hub |
-| `core/templatetags/navigation_tags.py` | `{% menu %}` tag, `NavLink`, active-state logic | Core Hub |
+| `navigation/services.py` | Navigation service: `get_menu_links`, `NavLink`, all menu rules ([spec](./docs/specs/01-core-module.md)) | Core Hub |
+| `navigation/templatetags/navigation_tags.py` | `{% menu %}` tag, thin adapter over the service | Adapter |
 | `config/settings/base.py` | Shared settings, all env-driven | Core Hub |
 
 ---

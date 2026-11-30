@@ -21,8 +21,9 @@ graph TD
     Serve --> Pages["home/models.py<br/>HomePage · StandardPage · ContactPage"]
     Pages --> Blocks["core/blocks.py<br/>BaseStreamBlock"]
     Pages --> Tpl["templates/home/*.html<br/>extends base.html"]
-    Tpl --> Tag["core/templatetags/navigation_tags.py<br/>{% menu slug %}"]
-    Tag --> Nav["navigation/models.py<br/>Menu · MenuItem · SubMenuItem"]
+    Tpl --> Tag["navigation/templatetags/navigation_tags.py<br/>{% menu slug %}"]
+    Tag --> Svc["navigation/services.py<br/>get_menu_links · NavLink"]
+    Svc --> Nav["navigation/models.py<br/>Menu · MenuItem · SubMenuItem"]
     Blocks --> BlockTpl["templates/blocks/*.html"]
     Pages -->|ContactPage.serve POST| Mail["Email backend (EMAIL_URL)"]
     Pages --> DB[("PostgreSQL 17")]
@@ -35,7 +36,7 @@ graph TD
 ## Subsystems & Layers
 
 ### 1. Presentation Layer
-- **Location**: `templates/`, `static/`, `core/templatetags/navigation_tags.py`, block `Meta.template`s.
+- **Location**: `templates/`, `static/`, `navigation/templatetags/navigation_tags.py`, block `Meta.template`s.
 - **Responsibilities**: `templates/base.html` renders `<title>`/meta description from
   `seo_title`/`search_description`, the header with `{% menu "main" %}` and a mobile toggle,
   and the footer with `{% menu "footer" template="navigation/footer_menu.html" %}`.
@@ -63,7 +64,7 @@ graph TD
    `page.serve()`, which renders `templates/home/<model>_page.html` with `page` in context.
 3. The template renders `page.body` (StreamField); each block renders via its
    `templates/blocks/*.html`.
-4. `base.html` calls `{% menu "main" %}` → `menu()` → `get_menu_links(slug, current_page, request)`:
+4. `base.html` calls `{% menu "main" %}` → `menu()` → `navigation.services.get_menu_links(slug, current_page, request)`:
    loads the `Menu` with `prefetch_related` on items/sub-items/pages, filters out items whose
    page is not `live` or not `show_in_menus` (`LinkFields.is_visible`), builds `NavLink`
    dataclasses and computes active state.

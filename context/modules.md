@@ -45,7 +45,7 @@ Page types and demo-content seeding.
 ## Module: navigation (`navigation/`)
 
 ### Overview
-Admin-editable menus as Wagtail snippets. Hub module (imported by 5 files). Nesting is one
+Admin-editable menus as Wagtail snippets, the navigation service and the `{% menu %}` adapter. Hub module (imported by 5 files). Nesting is one
 level by schema: nested `InlinePanel` (`SubMenuItem` inside `MenuItem`) instead of a
 self-referencing FK, so deeper levels or cycles are impossible.
 
@@ -64,12 +64,20 @@ self-referencing FK, so deeper levels or cycles are impossible.
 - `is_visible()` — external links always; page links only if `live and show_in_menus`.
 
 ### Internal References
-- Dependent files: `core/templatetags/navigation_tags.py`, `home/management/commands/seed_site.py`, `tests/test_menu_validation.py`, `tests/test_navigation.py`, `tests/test_pages.py`.
+- Dependent files: `navigation/services.py`, `home/management/commands/seed_site.py`, `tests/test_menu_validation.py`, `tests/test_navigation.py`, `tests/test_pages.py`.
+
+### `navigation/services.py` — navigation service (contract: [docs/specs/01-core-module.md](../docs/specs/01-core-module.md))
+- `NavLink` (dataclass): `title`, `url`, `open_in_new_tab`, `is_current`, `is_ancestor`, `children`; properties `is_active`, `aria_current` (`"page"` / `"true"` / `None`).
+- `_build_link(item, current_page, request) -> NavLink` — active-state rules (site roots depth ≤ 2 only match exactly).
+- `get_menu_links(slug, *, current_page=None, request=None) -> list[NavLink]` — public entry point: prefetching query, visibility filter, parent marked ancestor when a child is active; `[]` for unknown slug. Must not import `django.template`.
+
+### `navigation/templatetags/navigation_tags.py` (`{% load navigation_tags %}`)
+- `menu(context, slug, template="navigation/menu.html")` — thin adapter over the service; simple tag; takes `page` and `request` from context and renders the template with `menu_slug`, `links`, `request`.
 
 ## Module: core (`core/`)
 
 ### Overview
-Shared presentation building blocks; no models.
+Shared StreamField blocks; no models.
 
 ### `core/blocks.py`
 | Symbol | Base | Template | Notes |
@@ -81,12 +89,6 @@ Shared presentation building blocks; no models.
 | `CallToActionBlock` | `StructBlock` | `blocks/cta.html` | `text`, `page` or `url`; `clean(value)` raises `StructBlockValidationError` unless exactly one is set. |
 | `RawEmbedBlock` | `RawHTMLBlock` | `blocks/embed.html` | Unescaped HTML — trusted editors only. |
 | `BaseStreamBlock` | `StreamBlock` | — | `heading`, `paragraph`, `image`, `quote`, `cta`, `embed`. Used by `HomePage.body` and `StandardPage.body`. |
-
-### `core/templatetags/navigation_tags.py` (`{% load navigation_tags %}`)
-- `NavLink` (dataclass): `title`, `url`, `open_in_new_tab`, `is_current`, `is_ancestor`, `children`; properties `is_active`, `aria_current` (`"page"` / `"true"` / `None`).
-- `_build_link(item, current_page, request) -> NavLink` — active-state rules (site roots depth ≤ 2 only match exactly).
-- `get_menu_links(slug, current_page=None, request=None) -> list[NavLink]` — prefetching query, visibility filter, parent marked ancestor when a child is active; `[]` for unknown slug.
-- `menu(context, slug, template="navigation/menu.html")` — simple tag; takes `page` and `request` from context and renders the template with `menu_slug`, `links`, `request`.
 
 ## Templates & Static (`templates/`, `static/`)
 | Path | Purpose |
@@ -107,3 +109,4 @@ Shared presentation building blocks; no models.
 | `tests/test_menu_validation.py` | `LinkFields.clean`, title/URL fallbacks, `CallToActionBlock.clean`. |
 | `tests/test_navigation.py` | Menu rendering, dropdown, footer, landmarks, active state, visibility (`show_in_menus`, unpublished), missing menu, admin edit view with nested inline. |
 | `tests/test_contact_form.py` | Form render, valid submission (stored + emailed), invalid submission. |
+| `tests/contracts/test_navigation_service.py` | Navigation service contract: `NavLink` DTO, positive cases, edge cases (unknown slug, empty menu, site root, visibility, one level), invalid links, constant query count, tag-as-adapter. |

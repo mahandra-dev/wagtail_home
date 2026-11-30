@@ -7,7 +7,8 @@ graph LR
     seed["home/management/commands/seed_site.py"] --> homeM["home/models.py"]
     seed --> navM["navigation/models.py"]
     homeM --> blocks["core/blocks.py"]
-    tag["core/templatetags/navigation_tags.py"] --> navM
+    tag["navigation/templatetags/navigation_tags.py"] --> svc["navigation/services.py"]
+    svc --> navM
     dev["config/settings/dev.py"] --> base["config/settings/base.py"]
     prod["config/settings/prod.py"] --> base
 ```
@@ -15,7 +16,7 @@ graph LR
 - **Root Entrypoints**:
   - `manage.py`, `config/wsgi.py`, `config/asgi.py` (Django bootstraps)
   - `home/management/commands/seed_site.py` (out-degree 2)
-  - `core/templatetags/navigation_tags.py` (loaded by templates; out-degree 1)
+  - `navigation/templatetags/navigation_tags.py` (loaded by templates; out-degree 1)
   - `config/settings/dev.py`, `config/settings/prod.py` (out-degree 1 each)
 - **Core Hub Modules** (most imported internally):
   - `navigation/models.py` (imported by 5 files)
