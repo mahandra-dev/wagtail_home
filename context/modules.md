@@ -58,7 +58,7 @@ self-referencing FK, so deeper levels or cycles are impossible.
 | `SubMenuItem` | `LinkFields`, `Orderable` | `ParentalKey` → `MenuItem` (`sub_items`). |
 
 ### Public Functions & Methods (`LinkFields`)
-- `clean()` — exactly one of `link_page` / `link_url`; external URLs require `link_title`.
+- `clean()` — normalizes `link_title` via `normalize_link_title()` (trim; no visible character → `""`), then: exactly one of `link_page` / `link_url`; external URLs require `link_title`.
 - `title` (property) — `link_title` → page title → URL.
 - `get_url(request=None)` — page URL (site-relative) or `link_url`; `url` property = `get_url()`.
 - `is_visible()` — external links always; page links only if `live and show_in_menus`.
@@ -110,3 +110,5 @@ Shared StreamField blocks; no models.
 | `tests/test_navigation.py` | Menu rendering, dropdown, footer, landmarks, active state, visibility (`show_in_menus`, unpublished), missing menu, admin edit view with nested inline. |
 | `tests/test_contact_form.py` | Form render, valid submission (stored + emailed), invalid submission. |
 | `tests/contracts/test_navigation_service.py` | Navigation service contract: `NavLink` DTO, positive cases, edge cases (unknown slug, empty menu, site root, visibility, one level), invalid links, constant query count, tag-as-adapter. |
+| `tests/contracts/test_navigation_properties.py` | Hypothesis property tests (200 examples each): link validation iff-property; service vs. reference model for visibility/order/nesting/determinism. |
+| `tests/contracts/test_navigation_regressions.py` | Pinned Hypothesis counterexamples: invisible link titles (space, NBSP, zero-width, BOM). |
