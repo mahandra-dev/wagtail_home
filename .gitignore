@@ -31,3 +31,6 @@ coverage.xml
 .idea/
 .vscode/
 .context_cache/
+
+prompt.md
+tracks.txt
