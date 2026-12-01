@@ -93,6 +93,7 @@ class TestEdgeCases:
 
     def test_no_current_page_means_nothing_active(self, seeded, request_):
         links = get_menu_links("main", request=request_)
+        assert len(links) == 4
         assert not any(link.is_active for link in links)
         assert not any(child.is_active for link in links for child in link.children)
 
@@ -103,18 +104,20 @@ class TestEdgeCases:
         assert home_on_home.is_current
 
     def test_one_nesting_level(self, seeded, request_):
-        for link in get_menu_links("main", request=request_):
+        links = get_menu_links("main", request=request_)
+        assert any(link.children for link in links)  # guard: the dropdown is really there
+        for link in links:
             assert all(child.children == [] for child in link.children)
 
     def test_page_not_in_menus_is_hidden(self, seeded, request_):
         about = seeded["about"]
         about.show_in_menus = False
         about.save()
-        assert "About" not in titles(get_menu_links("main", request=request_))
+        assert titles(get_menu_links("main", request=request_)) == ["Home", "Services", "Contact"]
 
     def test_unpublished_page_is_hidden(self, seeded, request_):
         seeded["contact"].unpublish()
-        assert "Contact" not in titles(get_menu_links("main", request=request_))
+        assert titles(get_menu_links("main", request=request_)) == ["Home", "About", "Services"]
 
     def test_hidden_parent_hides_its_children(self, seeded, request_):
         services = seeded["services"]
@@ -159,11 +162,12 @@ class TestPerformance:
     def test_query_count_does_not_grow_with_items(self, seeded, request_):
         def count_queries():
             with CaptureQueriesContext(connection) as ctx:
-                get_menu_links("main", current_page=seeded["about"], request=request_)
-            return len(ctx.captured_queries)
+                links = get_menu_links("main", current_page=seeded["about"], request=request_)
+            return len(ctx.captured_queries), len(links)
 
         get_menu_links("main", request=request_)  # warm Wagtail's site-root cache
-        before = count_queries()
+        before, n_links = count_queries()
+        assert before > 0 and n_links == 4  # guard: the menu is really read from the DB
 
         menu = Menu.objects.get(slug="main")
         extra = MenuItem(menu=menu, sort_order=10, link_page=seeded["about"])
@@ -171,7 +175,9 @@ class TestPerformance:
         for i, slug in enumerate(["web-design", "consulting", "contact"]):
             SubMenuItem(parent=extra, sort_order=i, link_page=seeded[slug]).save()
 
-        assert count_queries() == before
+        after, n_links_after = count_queries()
+        assert n_links_after == n_links + 1
+        assert after == before
 
 
 class TestTemplateAdapter:
@@ -189,3 +195,5 @@ class TestTemplateAdapter:
             },
         )
         assert rendered == expected
+        assert 'href="/services/web-design/"' in rendered
+        assert 'aria-current="page"' in rendered
