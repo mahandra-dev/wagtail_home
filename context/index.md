@@ -16,4 +16,4 @@ engineering conventions. Start with [../AGENTS.md](../AGENTS.md) for commands an
 - **Primary Languages**: Python 3.12 (Django 5.2 / Wagtail 7.4), Django templates, vanilla JS/CSS.
 - **Key Entrypoint**: [`manage.py`](../manage.py) (CLI), [`config/wsgi.py`](../config/wsgi.py) (gunicorn), [`config/urls.py`](../config/urls.py) (routing).
 - **Django apps**: [`core`](../core/), [`home`](../home/), [`navigation`](../navigation/); project package [`config`](../config/).
-- **Tests**: [`tests/`](../tests/) — pytest-django, 41 tests, real PostgreSQL.
+- **Tests**: [`tests/`](../tests/) — pytest-django + Hypothesis, 78 tests, real PostgreSQL.

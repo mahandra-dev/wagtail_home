@@ -41,11 +41,13 @@ depend on templates.
 | :--- | :--- | :--- |
 | **W1** | Skeleton | Wagtail + Postgres, page types, menus, Docker, `make ci`, agent context (`AGENTS.md`, `context/`) |
 | **W2** | Core module + tests | Navigation extracted into `navigation/services.py`, template tag as adapter, contract tests |
+| **W2+** | Test hardening | Seams audit, "returned nothing" litmus test, Hypothesis property tests, pinned counterexamples, manual mutation gate |
 | **W3** | LLM | Editor assistant in the admin: suggests menu structure and link titles from the page tree, validated by the service contract |
 | **W4** | RAG + MCP | RAG over published page content for an on-site Q&A widget; MCP server exposing pages and menus (read, draft changes) via the navigation service |
 | **W5** | Evals | Labelled dataset for Q&A answers and menu suggestions, automated eval run in CI, quality report |
 
-**Status:** W1 and W2 done. Module spec: [docs/specs/01-core-module.md](docs/specs/01-core-module.md).
+**Status:** W1, W2 and test hardening done. Specs: [01 core module](docs/specs/01-core-module.md),
+[02 test hardening](docs/specs/02-test-hardening.md).
 
 ## Quick start
 
@@ -126,12 +128,12 @@ make dc-seed && make dc-superuser
 
 ```
 config/            settings (base/dev/prod), urls, wsgi/asgi
-core/              shared StreamField blocks, {% menu %} template tag
+core/              shared StreamField blocks
 home/              HomePage, StandardPage, ContactPage, seed_site command
-navigation/        Menu snippet, MenuItem, SubMenuItem
+navigation/        Menu snippet, MenuItem, SubMenuItem, navigation service, {% menu %} tag
 templates/         base.html, page templates, block templates, menu templates
 static/            css/site.css, js/nav.js
-tests/             pytest-django test suite
+tests/             pytest-django test suite (contracts/: contract, property and regression tests)
 ```
 
 ## Pages

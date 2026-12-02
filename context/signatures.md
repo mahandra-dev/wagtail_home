@@ -153,22 +153,23 @@ Quick-reference catalog of function and method signatures, arguments, and return
 ## [`navigation/models.py`](../navigation/models.py)
 
 ### Classes
-- **`class LinkFields`** (L24)
+- **`class LinkFields`** (L38)
   *A link to either an internal page or an external URL (exactly one).*
-- **`class Menu`** (L92)
-- **`class MenuItem`** (L114)
-- **`class SubMenuItem`** (L125)
+- **`class Menu`** (L107)
+- **`class MenuItem`** (L129)
+- **`class SubMenuItem`** (L140)
 
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
-| `LinkFields.__str__` | `__str__(self)` | L51 | 0 |
-| `LinkFields.clean` | `clean(self)` | L54 | 3 |
-| `LinkFields.title` | `title(self)` | L68 | 0 |
-| `LinkFields.get_url` | `get_url(self, request)` | L75 | 2 |
-| `LinkFields.url` | `url(self)` | L81 | 0 |
-| `LinkFields.is_visible` | `is_visible(self)` | L84 | 1 |
-| `Menu.__str__` | `__str__(self)` | L110 | 0 |
+| `normalize_link_title` | `normalize_link_title(value: str) -> str` | L26 | 1 |
+| `LinkFields.__str__` | `__str__(self)` | L65 | 0 |
+| `LinkFields.clean` | `clean(self)` | L68 | 3 |
+| `LinkFields.title` | `title(self)` | L83 | 1 |
+| `LinkFields.get_url` | `get_url(self, request)` | L90 | 2 |
+| `LinkFields.url` | `url(self)` | L96 | 0 |
+| `LinkFields.is_visible` | `is_visible(self)` | L99 | 1 |
+| `Menu.__str__` | `__str__(self)` | L125 | 0 |
 
 ## [`navigation/services.py`](../navigation/services.py)
 
@@ -179,7 +180,7 @@ Quick-reference catalog of function and method signatures, arguments, and return
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
 | `_build_link` | `_build_link(item: LinkFields, current_page: Page \| None, request: HttpRequest \| None) -> NavLink` | L43 | 1 |
-| `get_menu_links` | `get_menu_links(slug: str) -> list[NavLink]` | L62 | 16 |
+| `get_menu_links` | `get_menu_links(slug: str) -> list[NavLink]` | L62 | 17 |
 | `NavLink.is_active` | `is_active(self) -> bool` | L30 | 0 |
 | `NavLink.aria_current` | `aria_current(self) -> str \| None` | L34 | 0 |
 
@@ -208,16 +209,49 @@ Quick-reference catalog of function and method signatures, arguments, and return
 | `root_page` | `root_page(db)` | L7 | 0 |
 | `seeded` | `seeded(db)` | L12 | 0 |
 
+## [`tests/contracts/test_navigation_properties.py`](../tests/contracts/test_navigation_properties.py)
+
+### Classes
+- **`class TestLinkValidationProperty`** (L47)
+- **`class TestVisibilityProperty`** (L84)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `has_visible_char` | `has_visible_char(text: str) -> bool` | L31 | 1 |
+| `link_kwargs` | `link_kwargs(target, pages, n)` | L78 | 1 |
+| `TestLinkValidationProperty.test_valid_iff_one_target_and_visible_title` | `test_valid_iff_one_target_and_visible_title(self, seeded, has_page, link_url, link_title)` | L50 | 0 |
+| `TestVisibilityProperty.test_service_matches_reference_model` | `test_service_matches_reference_model(self, seeded, spec, flags)` | L87 | 0 |
+
+### Types & Interfaces
+- `type_alias PBT_SETTINGS` (L21)
+- `type_alias PAGE_SLUGS` (L27)
+- `type_alias EXTERNAL` (L28)
+
+## [`tests/contracts/test_navigation_regressions.py`](../tests/contracts/test_navigation_regressions.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `menu` | `menu(seeded)` | L22 | 0 |
+| `test_external_link_with_invisible_title_is_rejected` | `test_external_link_with_invisible_title_is_rejected(menu, link_title)` | L27 | 0 |
+| `test_page_link_with_invisible_title_falls_back_to_page_title` | `test_page_link_with_invisible_title_falls_back_to_page_title(menu, seeded, link_title)` | L35 | 0 |
+| `test_visible_title_is_kept_but_trimmed` | `test_visible_title_is_kept_but_trimmed(menu)` | L42 | 0 |
+
+### Types & Interfaces
+- `type_alias INVISIBLE_TITLES` (L17)
+- `type_alias INVISIBLE_IDS` (L18)
+
 ## [`tests/contracts/test_navigation_service.py`](../tests/contracts/test_navigation_service.py)
 
 ### Classes
 - **`class TestNavLinkDto`** (L32)
 - **`class TestPositive`** (L52)
 - **`class TestEdgeCases`** (L85)
-- **`class TestInvalidInput`** (L133)
+- **`class TestInvalidInput`** (L136)
   *Invalid links are rejected at the model layer before they can reach the service.*
-- **`class TestPerformance`** (L158)
-- **`class TestTemplateAdapter`** (L177)
+- **`class TestPerformance`** (L161)
+- **`class TestTemplateAdapter`** (L183)
 
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
@@ -233,15 +267,15 @@ Quick-reference catalog of function and method signatures, arguments, and return
 | `TestEdgeCases.test_unknown_slug_returns_empty_list` | `test_unknown_slug_returns_empty_list(self, seeded, slug)` | L87 | 0 |
 | `TestEdgeCases.test_empty_menu_returns_empty_list` | `test_empty_menu_returns_empty_list(self, db)` | L90 | 0 |
 | `TestEdgeCases.test_no_current_page_means_nothing_active` | `test_no_current_page_means_nothing_active(self, seeded, request_)` | L94 | 0 |
-| `TestEdgeCases.test_site_root_active_only_on_exact_match` | `test_site_root_active_only_on_exact_match(self, seeded, request_)` | L99 | 0 |
-| `TestEdgeCases.test_one_nesting_level` | `test_one_nesting_level(self, seeded, request_)` | L105 | 0 |
-| `TestEdgeCases.test_page_not_in_menus_is_hidden` | `test_page_not_in_menus_is_hidden(self, seeded, request_)` | L109 | 0 |
-| `TestEdgeCases.test_unpublished_page_is_hidden` | `test_unpublished_page_is_hidden(self, seeded, request_)` | L115 | 0 |
-| `TestEdgeCases.test_hidden_parent_hides_its_children` | `test_hidden_parent_hides_its_children(self, seeded, request_)` | L119 | 0 |
-| `TestEdgeCases.test_hidden_child_is_dropped_parent_stays` | `test_hidden_child_is_dropped_parent_stays(self, seeded, request_)` | L127 | 0 |
-| `TestInvalidInput.test_link_validation` | `test_link_validation(self, seeded, fields, error_keys)` | L148 | 0 |
-| `TestPerformance.test_query_count_does_not_grow_with_items` | `test_query_count_does_not_grow_with_items(self, seeded, request_)` | L159 | 0 |
-| `TestTemplateAdapter.test_tag_renders_service_output` | `test_tag_renders_service_output(self, seeded, request_)` | L178 | 0 |
+| `TestEdgeCases.test_site_root_active_only_on_exact_match` | `test_site_root_active_only_on_exact_match(self, seeded, request_)` | L100 | 0 |
+| `TestEdgeCases.test_one_nesting_level` | `test_one_nesting_level(self, seeded, request_)` | L106 | 0 |
+| `TestEdgeCases.test_page_not_in_menus_is_hidden` | `test_page_not_in_menus_is_hidden(self, seeded, request_)` | L112 | 0 |
+| `TestEdgeCases.test_unpublished_page_is_hidden` | `test_unpublished_page_is_hidden(self, seeded, request_)` | L118 | 0 |
+| `TestEdgeCases.test_hidden_parent_hides_its_children` | `test_hidden_parent_hides_its_children(self, seeded, request_)` | L122 | 0 |
+| `TestEdgeCases.test_hidden_child_is_dropped_parent_stays` | `test_hidden_child_is_dropped_parent_stays(self, seeded, request_)` | L130 | 0 |
+| `TestInvalidInput.test_link_validation` | `test_link_validation(self, seeded, fields, error_keys)` | L151 | 0 |
+| `TestPerformance.test_query_count_does_not_grow_with_items` | `test_query_count_does_not_grow_with_items(self, seeded, request_)` | L162 | 0 |
+| `TestTemplateAdapter.test_tag_renders_service_output` | `test_tag_renders_service_output(self, seeded, request_)` | L184 | 0 |
 
 ## [`tests/test_contact_form.py`](../tests/test_contact_form.py)
 

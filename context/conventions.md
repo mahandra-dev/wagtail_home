@@ -47,6 +47,11 @@ hidden/unpublished pages are skipped, a missing `page` in context disables activ
 - **Style**: module-level `pytestmark = pytest.mark.django_db`; group by `class TestX`;
   assert on rendered HTML via the Django `client` and small regex helpers; email via
   `django.core.mail.outbox`.
+- **Property-based tests**: Hypothesis, `max_examples=200`, `deadline=None`; DB-writing
+  properties wrap each example in `transaction.atomic()` + `set_rollback(True)`. Pin every
+  shrunk counterexample as an explicit regression test (`tests/contracts/test_*_regressions.py`).
+- **Assertions must fail on a stub**: a test must go red if the function under test returns
+  `None` or `[]` (no loops or negative checks over a possibly empty result without a guard).
 - **Commands**: `make test`, `make test ARGS="-k navigation -x"`, `make cov`, `make ci`.
 
 ## 4. Critical Invariants (Do Not Break)

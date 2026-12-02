@@ -48,6 +48,7 @@ Dev (`[dependency-groups] dev`):
 | `pytest` | `>=9.2.0` | Test runner |
 | `pytest-django` | `>=4.14.0` | Django integration (`--reuse-db`) |
 | `pytest-cov` | `>=7.1.0` | Coverage (`make cov`) |
+| `hypothesis` | `>=6.170.27` | Property-based tests (`tests/contracts/test_navigation_properties.py`) |
 | `ruff` | `>=0.17.6` | Lint + format |
 
 ## External Services & Network Dependencies
