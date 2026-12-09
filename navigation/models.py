@@ -11,8 +11,6 @@ manage dropdown children directly inside their parent item, and a deeper level
 or a cycle simply cannot be expressed.
 """
 
-import unicodedata
-
 from django.core.exceptions import ValidationError
 from django.db import models
 from modelcluster.fields import ParentalKey
@@ -22,17 +20,7 @@ from wagtail.models import Orderable
 from wagtail.search import index
 from wagtail.snippets.models import register_snippet
 
-
-def normalize_link_title(value: str) -> str:
-    """Trim surrounding whitespace; a title with no visible character becomes "".
-
-    Whitespace (incl. NBSP) and invisible format characters (Unicode category Cf: zero-width
-    space/joiner, BOM) render as nothing, so such a title is treated as missing.
-    """
-    value = value.strip()
-    if all(ch.isspace() or unicodedata.category(ch) == "Cf" for ch in value):
-        return ""
-    return value
+from navigation.text import normalize_link_title
 
 
 class LinkFields(models.Model):
