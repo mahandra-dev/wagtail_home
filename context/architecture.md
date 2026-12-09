@@ -10,6 +10,9 @@ code is split into three small Django apps plus a settings package:
 - `home/` — page models (`HomePage`, `StandardPage`, `ContactPage`) and the `seed_site` command.
 - `navigation/` — menu data model (`Menu` snippet → `MenuItem` → `SubMenuItem`).
 - `core/` — cross-cutting presentation pieces: StreamField blocks and the `{% menu %}` template tag.
+- `assistant/` — AI editor assistant in three layers (domain / application / infrastructure)
+  behind the `MenuSuggesterPort`; see [ADR 0001](../docs/adr/0001-architecture-and-ai-boundary.md)
+  and the [threat model](../docs/security/threat-model.md).
 
 ```mermaid
 graph TD
@@ -54,6 +57,24 @@ graph TD
 - **Responsibilities**: PostgreSQL via `DATABASE_URL` (`CONN_MAX_AGE=60`, health checks),
   email via `EMAIL_URL` (console by default), file storage for media, WhiteNoise compressed
   manifest storage in prod, HTTPS/HSTS/secure-cookie hardening in `prod.py`.
+
+### 4. AI Assistant (`assistant/`, layered)
+- **Domain** (`assistant/domain/`): DTOs, `MenuSuggesterPort`, `SuggestionRejected`, guardrail
+  `validate_suggestion`. Pure Python; reuses `navigation/text.py`.
+- **Application** (`assistant/application/`): `suggest_menu` = port call + guardrail, always.
+- **Infrastructure** (`assistant/infrastructure/`): Wagtail page-tree loader, fake suggester,
+  `LLMSettings`; the real LLM client arrives in W3.
+- **Boundaries** (import-linter, `make arch`): domain imports no `django`/`wagtail`/`pydantic`/
+  LLM SDKs; `infrastructure → application → domain`; site apps never import `assistant`.
+
+```mermaid
+graph LR
+    Infra["assistant.infrastructure<br/>pages · fake · llm.settings"] --> App["assistant.application<br/>suggest_menu"]
+    App --> Dom["assistant.domain<br/>ports · models · guards"]
+    Infra --> Dom
+    Dom --> Text["navigation/text.py<br/>(pure)"]
+    Infra --> Wagtail[("Wagtail Page tree")]
+```
 
 ## Data Flow & Lifecycle
 

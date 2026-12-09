@@ -2,6 +2,89 @@
 
 Quick-reference catalog of function and method signatures, arguments, and return types.
 
+## [`assistant/application/suggest_menu.py`](../assistant/application/suggest_menu.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `suggest_menu` | `suggest_menu(menu_slug: str, pages: Sequence[PageNode], suggester: MenuSuggesterPort) -> MenuSuggestion` | L10 | 3 |
+
+## [`assistant/domain/errors.py`](../assistant/domain/errors.py)
+
+### Classes
+- **`class SuggestionRejected`** (L4)
+  *A suggestion broke a guardrail. `code` is stable and machine-readable.*
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `SuggestionRejected.__init__` | `__init__(self, code: str, message: str)` | L7 | 0 |
+
+## [`assistant/domain/guards.py`](../assistant/domain/guards.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `_check_item` | `_check_item(item: SuggestedItem, pages: dict[int, PageNode], seen: set[int]) -> SuggestedItem` | L25 | 1 |
+| `_check_count` | `_check_count(items: Iterable[SuggestedItem], limit: int) -> None` | L47 | 1 |
+| `validate_suggestion` | `validate_suggestion(suggestion: MenuSuggestion, pages: Iterable[PageNode]) -> MenuSuggestion` | L52 | 1 |
+
+### Types & Interfaces
+- `type_alias MAX_TOP_LEVEL_ITEMS` (L19)
+- `type_alias MAX_CHILDREN_PER_ITEM` (L20)
+- `type_alias MAX_TITLE_LENGTH` (L21)
+- `type_alias MAX_REASONING_LENGTH` (L22)
+
+## [`assistant/domain/models.py`](../assistant/domain/models.py)
+
+### Classes
+- **`class PageNode`** (L9)
+  *A page the assistant may know about (a snapshot of the Wagtail tree).*
+- **`class SuggestionRequest`** (L20)
+  *What the assistant is asked: propose items for menu `menu_slug` from `pages`.*
+- **`class SuggestedItem`** (L28)
+  *One proposed menu entry.*
+- **`class MenuSuggestion`** (L42)
+
+## [`assistant/domain/ports.py`](../assistant/domain/ports.py)
+
+### Classes
+- **`class MenuSuggesterPort`** (L11)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `MenuSuggesterPort.suggest` | `suggest(self, request: SuggestionRequest) -> MenuSuggestion` | L12 | 1 |
+
+## [`assistant/infrastructure/fake.py`](../assistant/infrastructure/fake.py)
+
+### Classes
+- **`class FakeMenuSuggester`** (L6)
+  *Implements `MenuSuggesterPort`; records every request it receives.*
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `FakeMenuSuggester.__init__` | `__init__(self, response: MenuSuggestion)` | L9 | 1 |
+| `FakeMenuSuggester.suggest` | `suggest(self, request: SuggestionRequest) -> MenuSuggestion` | L13 | 1 |
+
+## [`assistant/infrastructure/llm/settings.py`](../assistant/infrastructure/llm/settings.py)
+
+### Classes
+- **`class LLMSettings`** (L11)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `LLMSettings._no_whitespace` | `_no_whitespace(cls, value: SecretStr \| None) -> SecretStr \| None` | L24 | 0 |
+
+## [`assistant/infrastructure/pages.py`](../assistant/infrastructure/pages.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `load_page_nodes` | `load_page_nodes() -> list[PageNode]` | L8 | 2 |
+
 ## [`config/settings/base.py`](../config/settings/base.py)
 
 ### Types & Interfaces
@@ -153,23 +236,22 @@ Quick-reference catalog of function and method signatures, arguments, and return
 ## [`navigation/models.py`](../navigation/models.py)
 
 ### Classes
-- **`class LinkFields`** (L38)
+- **`class LinkFields`** (L26)
   *A link to either an internal page or an external URL (exactly one).*
-- **`class Menu`** (L107)
-- **`class MenuItem`** (L129)
-- **`class SubMenuItem`** (L140)
+- **`class Menu`** (L95)
+- **`class MenuItem`** (L117)
+- **`class SubMenuItem`** (L128)
 
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
-| `normalize_link_title` | `normalize_link_title(value: str) -> str` | L26 | 1 |
-| `LinkFields.__str__` | `__str__(self)` | L65 | 0 |
-| `LinkFields.clean` | `clean(self)` | L68 | 3 |
-| `LinkFields.title` | `title(self)` | L83 | 1 |
-| `LinkFields.get_url` | `get_url(self, request)` | L90 | 2 |
-| `LinkFields.url` | `url(self)` | L96 | 0 |
-| `LinkFields.is_visible` | `is_visible(self)` | L99 | 1 |
-| `Menu.__str__` | `__str__(self)` | L125 | 0 |
+| `LinkFields.__str__` | `__str__(self)` | L53 | 0 |
+| `LinkFields.clean` | `clean(self)` | L56 | 3 |
+| `LinkFields.title` | `title(self)` | L71 | 1 |
+| `LinkFields.get_url` | `get_url(self, request)` | L78 | 2 |
+| `LinkFields.url` | `url(self)` | L84 | 0 |
+| `LinkFields.is_visible` | `is_visible(self)` | L87 | 1 |
+| `Menu.__str__` | `__str__(self)` | L113 | 0 |
 
 ## [`navigation/services.py`](../navigation/services.py)
 
@@ -194,12 +276,68 @@ Quick-reference catalog of function and method signatures, arguments, and return
 ### Types & Interfaces
 - `type_alias DEFAULT_TEMPLATE` (L15)
 
+## [`navigation/text.py`](../navigation/text.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `normalize_link_title` | `normalize_link_title(value: str) -> str` | L9 | 2 |
+
 ## [`static/js/nav.js`](../static/js/nav.js)
 
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
 | `setExpanded` | `setExpanded(button, target, expanded)` | L5 | 0 |
+
+## [`tests/assistant/test_guards.py`](../tests/assistant/test_guards.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `run` | `run()` | L29 | 2 |
+| `rejected` | `rejected()` | L34 | 12 |
+| `test_valid_suggestion_passes_and_is_normalized` | `test_valid_suggestion_passes_and_is_normalized()` | L43 | 0 |
+| `test_use_case_passes_page_snapshot_to_the_port` | `test_use_case_passes_page_snapshot_to_the_port()` | L54 | 0 |
+| `test_external_url_is_rejected_even_with_a_valid_page` | `test_external_url_is_rejected_even_with_a_valid_page(url)` | L73 | 0 |
+| `test_external_url_in_a_dropdown_child_is_rejected` | `test_external_url_in_a_dropdown_child_is_rejected()` | L77 | 0 |
+| `test_draft_or_hidden_page_is_rejected` | `test_draft_or_hidden_page_is_rejected(page_id, code)` | L86 | 0 |
+| `test_unknown_page_is_rejected` | `test_unknown_page_is_rejected()` | L90 | 0 |
+| `test_item_without_page_is_rejected` | `test_item_without_page_is_rejected()` | L94 | 0 |
+| `test_second_nesting_level_is_rejected` | `test_second_nesting_level_is_rejected()` | L101 | 0 |
+| `test_duplicate_page_is_rejected` | `test_duplicate_page_is_rejected()` | L107 | 0 |
+| `test_invisible_title_is_rejected` | `test_invisible_title_is_rejected(title)` | L114 | 0 |
+| `test_too_long_title_is_rejected` | `test_too_long_title_is_rejected()` | L118 | 0 |
+| `test_flood_of_top_level_items_is_rejected` | `test_flood_of_top_level_items_is_rejected()` | L127 | 0 |
+| `test_flood_of_children_is_rejected` | `test_flood_of_children_is_rejected()` | L132 | 0 |
+| `test_oversized_reasoning_is_rejected` | `test_oversized_reasoning_is_rejected()` | L140 | 0 |
+
+### Types & Interfaces
+- `type_alias PAGES` (L20)
+
+## [`tests/assistant/test_llm_settings.py`](../tests/assistant/test_llm_settings.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `clean_env` | `clean_env(monkeypatch)` | L15 | 0 |
+| `test_defaults_need_no_key` | `test_defaults_need_no_key()` | L20 | 0 |
+| `test_empty_key_from_env_example_means_no_key` | `test_empty_key_from_env_example_means_no_key(monkeypatch)` | L26 | 0 |
+| `test_key_from_env_is_masked_in_repr_str_and_logs` | `test_key_from_env_is_masked_in_repr_str_and_logs(monkeypatch, caplog)` | L31 | 0 |
+| `test_invalid_key_error_does_not_contain_the_key` | `test_invalid_key_error_does_not_contain_the_key(monkeypatch, caplog)` | L45 | 0 |
+| `test_error_on_another_field_does_not_echo_the_key` | `test_error_on_another_field_does_not_echo_the_key(monkeypatch)` | L61 | 0 |
+| `test_masking_is_what_protects_the_key` | `test_masking_is_what_protects_the_key(monkeypatch)` | L72 | 0 |
+
+### Types & Interfaces
+- `type_alias FAKE_KEY` (L11)
+
+## [`tests/assistant/test_pages_adapter.py`](../tests/assistant/test_pages_adapter.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `test_nodes_mirror_the_seeded_tree` | `test_nodes_mirror_the_seeded_tree(seeded)` | L14 | 0 |
+| `test_unpublished_page_from_the_db_is_rejected` | `test_unpublished_page_from_the_db_is_rejected(seeded)` | L23 | 0 |
 
 ## [`tests/conftest.py`](../tests/conftest.py)
 

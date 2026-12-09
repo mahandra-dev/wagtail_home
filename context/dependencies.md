@@ -9,6 +9,11 @@ graph LR
     homeM --> blocks["core/blocks.py"]
     tag["navigation/templatetags/navigation_tags.py"] --> svc["navigation/services.py"]
     svc --> navM
+    navM --> text["navigation/text.py"]
+    guards["assistant/domain/guards.py"] --> text
+    usecase["assistant/application/suggest_menu.py"] --> guards
+    usecase --> ports["assistant/domain/ports.py"]
+    pagesA["assistant/infrastructure/pages.py"] --> amodels["assistant/domain/models.py"]
     dev["config/settings/dev.py"] --> base["config/settings/base.py"]
     prod["config/settings/prod.py"] --> base
 ```
@@ -40,6 +45,8 @@ Runtime (`[project.dependencies]` in `pyproject.toml`, locked in `uv.lock`):
 | `psycopg[binary]` | `>=3.2` | PostgreSQL driver | `DATABASE_URL` |
 | `whitenoise` | `>=6.8` | Static files in prod | `config/settings/prod.py` |
 | `gunicorn` | `>=23` | WSGI server in Docker image | `Dockerfile` |
+| `pydantic` | `>=2.14.4` | Validation (infrastructure only, never in `assistant.domain`) | `assistant/infrastructure/llm/settings.py` |
+| `pydantic-settings` | `>=2.16.4` | `LLMSettings` from `LLM_*` env vars, `SecretStr` key | `assistant/infrastructure/llm/settings.py` |
 
 Dev (`[dependency-groups] dev`):
 
@@ -49,7 +56,11 @@ Dev (`[dependency-groups] dev`):
 | `pytest-django` | `>=4.14.0` | Django integration (`--reuse-db`) |
 | `pytest-cov` | `>=7.1.0` | Coverage (`make cov`) |
 | `hypothesis` | `>=6.170.27` | Property-based tests (`tests/contracts/test_navigation_properties.py`) |
-| `ruff` | `>=0.17.6` | Lint + format |
+| `ruff` | `>=0.17.6` | Lint + format + bandit `S` rules (SAST) |
+| `import-linter` | `>=2.17` | Architecture contracts (`make arch`, `[tool.importlinter]`) |
+
+Tools run without being dependencies (`make security`): `gitleaks` v8.30.1 (Docker image
+`zricethezav/gitleaks`, scans git history) and `pip-audit` 2.10.1 (`uv tool run`, audits `uv.lock`).
 
 ## External Services & Network Dependencies
 - **PostgreSQL 17** — `postgres:17` container (`docker-compose.yml`), connected via `DATABASE_URL`. Required for tests.
@@ -57,3 +68,5 @@ Dev (`[dependency-groups] dev`):
 - **Reverse proxy (prod)** — terminates TLS, must send `X-Forwarded-Proto`.
 - **Docker images** — `python:3.12-slim-bookworm`, `ghcr.io/astral-sh/uv:0.8`.
 - **Tooling** — `uv` (deps/venv), Docker Compose, GNU/BSD `make`.
+- **LLM provider (W3)** — OpenAI-compatible endpoint from `LLM_BASE_URL` (local Ollama by default); key in `LLM_API_KEY`. Not contacted by tests.
+- **CI** — GitHub Actions `.github/workflows/ci.yml`: Postgres 17 service + `make ci`.
