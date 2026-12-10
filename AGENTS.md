@@ -8,7 +8,8 @@ architecture map and operating constraints for this repository.
 ## 1. Project Overview
 - **Repository Purpose**: A small, production-ready-ish CMS site on Wagtail 7.4 LTS with three page
   types (Home, Standard, Contact form), shared StreamField blocks and admin-editable menus
-  (one dropdown level) rendered by a `{% menu %}` template tag.
+  (one dropdown level) rendered by a `{% menu %}` template tag. A layered `assistant/` package
+  (domain / application / infrastructure) prepares the LLM editor assistant behind a port.
 - **Core Languages & Frameworks**: Python 3.12, Django 5.2 LTS, Wagtail 7.4 LTS, PostgreSQL 17
   (psycopg 3), django-environ, WhiteNoise, gunicorn. Plain CSS/JS frontend (no frameworks).
 - **Primary Runtime / Environment**: `uv`-managed venv in `.venv/` (Python pinned in
@@ -50,19 +51,25 @@ make test               # = uv run pytest
 uv run pytest tests/test_navigation.py
 make test ARGS="-k menu -x"
 
-# Linting & Formatting
+# Linting & Formatting (ruff includes the bandit "S" rules = SAST)
 make lint               # ruff check . && ruff format --check .
 make format             # ruff format . && ruff check --fix .
 
 # Django system checks (also check --deploy against prod settings with dummy secrets)
 make check
 
-# Everything CI runs
-make ci                 # lint + test + check
+# Architecture boundaries (import-linter contracts in pyproject.toml)
+make arch               # = uv run lint-imports
+
+# Secret scan of git history (gitleaks in Docker) + dependency audit (pip-audit)
+make security
+
+# THE single verification command (also what CI runs)
+make ci                 # lint (+SAST) + arch + test + check + security
 ```
 
 There is no static type checker configured; `make check` (Django system checks) is the
-closest equivalent and must pass.
+closest equivalent and must pass. `make ci` must exit 0 before any task is finished.
 
 ---
 
@@ -76,6 +83,10 @@ For in-depth details, see the [`context/`](./context/) directory:
 - [**context/signatures.md**](./context/signatures.md): Generated index of all signatures.
 - [**context/dependencies.md**](./context/dependencies.md): Internal import graph and third-party packages.
 - [**context/conventions.md**](./context/conventions.md): Code style, validation patterns, tests, invariants.
+- [**docs/adr/**](./docs/adr/): Architecture decisions; start with
+  [0001 architecture and AI boundary](./docs/adr/0001-architecture-and-ai-boundary.md).
+- [**docs/security/threat-model.md**](./docs/security/threat-model.md): OWASP LLM Top 10 threats,
+  trust boundaries, which Lethal Trifecta leg is cut.
 
 ### Key Entry Points & Hub Modules
 | Component / File | Role | Type |
@@ -90,6 +101,10 @@ For in-depth details, see the [`context/`](./context/) directory:
 | `navigation/services.py` | Navigation service: `get_menu_links`, `NavLink`, all menu rules ([spec](./docs/specs/01-core-module.md)) | Core Hub |
 | `navigation/templatetags/navigation_tags.py` | `{% menu %}` tag, thin adapter over the service | Adapter |
 | `config/settings/base.py` | Shared settings, all env-driven | Core Hub |
+| `assistant/domain/ports.py` | `MenuSuggesterPort`: the only way to reach an AI model | Port |
+| `assistant/domain/guards.py` | `validate_suggestion`: guardrail for untrusted model output | Core Hub |
+| `assistant/application/suggest_menu.py` | `suggest_menu` use case: port + guardrail | Use case |
+| `assistant/infrastructure/` | Page-tree loader, `FakeMenuSuggester`, `LLMSettings` (secret-safe) | Adapter |
 
 ---
 
@@ -98,8 +113,8 @@ For in-depth details, see the [`context/`](./context/) directory:
 Follow these rules on every task:
 
 1. **Surgical Changes**: Touch only files needed for the task. Don't reformat unrelated code.
-2. **Never Break Tests or Checks**: Run `make lint`, `make test` and `make check` (or `make ci`)
-   before finishing. Tests need Postgres (`make db-up`).
+2. **Never Break Tests or Checks**: Run `make ci` (lint + SAST + arch + test + check + security)
+   before finishing. Tests need Postgres (`make db-up`); `make security` needs Docker.
 3. **uv only**: Dependencies live in `pyproject.toml` + `uv.lock` (committed). Use `uv add`,
    `uv lock`, `uv run`. Never pip or `requirements.txt`.
 4. **Migrations**: Any model change needs a migration (`make migrations`); commit it with the
@@ -115,6 +130,24 @@ Follow these rules on every task:
 6. **Secrets**: All config comes from env vars (`config/settings/base.py`). Never commit `.env`
    or real secrets; add new variables to `.env.example`.
 7. **No Speculative Abstractions**: Solve only the immediate problem.
+8. **Architecture boundaries** ([ADR 0001](./docs/adr/0001-architecture-and-ai-boundary.md)):
+   `assistant.domain` imports no frameworks or LLM SDKs; dependencies point
+   `infrastructure → application → domain`; site apps never import `assistant`. AI is reached
+   only through a port, and port output always goes through `assistant/domain/guards.py`.
+   Never weaken an import-linter contract to make `make arch` pass; fix the import instead.
+
+### Security Constraints (for coding agents)
+
+- **No unvetted packages (slopsquatting):** never add a dependency on your own. Propose it, verify
+  the exact name, maintainer and PyPI history, and get the user's approval before `uv add`.
+- **Secrets:** never read, print or commit `.env` / `.env.*` (denied in `.claude/settings.json`);
+  never hardcode keys, tokens or passwords; secrets are `SecretStr` and must not reach logs,
+  `repr()` or exception text. New variables go to `.env.example` with dummy values only.
+- **Forbidden code:** `shell=True`, `eval` / `exec`, `pickle` / `marshal` / `yaml.load` on
+  untrusted data, `mark_safe` on user or model content, and building SQL from strings.
+- **Never suppress security findings:** no `# noqa: S...`, `# nosec`, ignored gitleaks or
+  pip-audit results, or skipped negative tests, unless the user approves a written reason.
+- **Model output is untrusted:** validate it (guardrail) before it touches the DB, HTML or tools.
 
 ---
 

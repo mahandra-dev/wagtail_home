@@ -8,6 +8,8 @@ dependencies = [
     "django-environ>=0.12",
     "gunicorn>=23",
     "psycopg[binary]>=3.2",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
     "wagtail>=7.4,<7.5",
     "whitenoise>=6.8",
 ]
@@ -15,6 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "hypothesis>=6.170.27",
+    "import-linter>=2.17",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pytest-django>=4.14.0",
@@ -42,17 +45,58 @@ select = [
     "SIM",      # simplify
     "C4",       # comprehensions
     "RUF",      # ruff-specific
+    "S",        # flake8-bandit (SAST)
 ]
 ignore = [
     "RUF012",   # Wagtail/Django class attributes (panels, search_fields) are mutable by design
     "RUF005",   # `Page.content_panels + [...]` is the idiomatic Wagtail pattern
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# pytest uses bare asserts; tests carry fake, clearly labelled secrets.
+"tests/**" = ["S101", "S105", "S106"]
+
 [tool.ruff.lint.isort]
-known-first-party = ["config", "core", "home", "navigation"]
+known-first-party = ["assistant", "config", "core", "home", "navigation"]
 
 [tool.ruff.format]
 quote-style = "double"
+
+# ---------------------------------------------------------------- import-linter
+# Architecture fitness functions (`make arch`). See docs/adr/0001-architecture-and-ai-boundary.md.
+[tool.importlinter]
+root_packages = ["assistant", "navigation", "home", "core", "config"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Assistant domain is pure: no frameworks, no LLM SDKs, no outer layers"
+type = "forbidden"
+source_modules = ["assistant.domain"]
+forbidden_modules = [
+    "assistant.application",
+    "assistant.infrastructure",
+    "django",
+    "wagtail",
+    "modelcluster",
+    "pydantic",
+    "pydantic_settings",
+    "openai",
+    "anthropic",
+    "httpx",
+    "ollama",
+]
+
+[[tool.importlinter.contracts]]
+name = "Assistant layers: infrastructure -> application -> domain"
+type = "layers"
+containers = ["assistant"]
+layers = ["infrastructure", "application", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "Site apps do not depend on the assistant"
+type = "forbidden"
+source_modules = ["navigation", "home", "core", "config"]
+forbidden_modules = ["assistant"]
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
@@ -64,7 +108,7 @@ filterwarnings = ["ignore::DeprecationWarning:taggit.*"]
 
 # ---------------------------------------------------------------- coverage
 [tool.coverage.run]
-source = ["config", "core", "home", "navigation"]
+source = ["assistant", "config", "core", "home", "navigation"]
 omit = ["*/migrations/*", "config/asgi.py", "config/wsgi.py"]
 
 [tool.coverage.report]

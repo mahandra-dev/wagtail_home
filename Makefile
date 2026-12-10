@@ -10,6 +10,8 @@ ARGS     ?=
 FILE     ?=
 FORCE    ?=
 PORT     ?= 8000
+GITLEAKS_IMAGE ?= zricethezav/gitleaks:v8.30.1
+PIP_AUDIT      ?= pip-audit@2.10.1
 
 # Settings module for every manage.py / pytest call (overridable: make run SETTINGS=...).
 export DJANGO_SETTINGS_MODULE := $(SETTINGS)
@@ -26,7 +28,7 @@ BACKUP_DIR = backups
 .PHONY: help install env setup \
         run shell superuser \
         migrations migrate seed db-up db-down db-shell db-reset dump restore \
-        lint format test cov check ci \
+        lint format test cov check arch security ci \
         collectstatic update-index fixtree \
         up down build logs dc-shell dc-migrate dc-seed dc-superuser dc-test \
         lock upgrade clean
@@ -106,7 +108,7 @@ restore: ## pg_restore from a dump (FILE=backups/db-....dump)
 
 ##@ Quality
 
-lint: ## Lint with ruff (check + format check)
+lint: ## Lint with ruff (check + format check; includes bandit "S" SAST rules)
 	$(UV) run ruff check .
 	$(UV) run ruff format --check .
 
@@ -124,10 +126,21 @@ check: ## Django system checks + check --deploy with prod settings
 	$(MANAGE) check
 	$(CHECK_ENV) $(MANAGE) check --deploy --fail-level WARNING --settings=config.settings.prod
 
-ci: ## What CI runs: lint + test + check
+arch: ## Architecture fitness functions (import-linter contracts in pyproject.toml)
+	$(UV) run lint-imports
+
+security: ## Secret scan of git history (gitleaks, Docker) + dependency audit (pip-audit)
+	docker run --rm -v "$(CURDIR):/repo:ro" $(GITLEAKS_IMAGE) git /repo --redact --no-banner
+	@req=$$(mktemp) && trap 'rm -f "$$req"' EXIT && \
+	  $(UV) export --frozen --no-emit-project --format requirements-txt -q > "$$req" && \
+	  $(UV) tool run $(PIP_AUDIT) --strict --disable-pip -r "$$req"
+
+ci: ## The single verification command: lint (+SAST) + arch + test + check + security
 	@$(MAKE) --no-print-directory lint
+	@$(MAKE) --no-print-directory arch
 	@$(MAKE) --no-print-directory test
 	@$(MAKE) --no-print-directory check
+	@$(MAKE) --no-print-directory security
 
 ##@ Static & Wagtail
 

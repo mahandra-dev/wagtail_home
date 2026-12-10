@@ -42,12 +42,15 @@ depend on templates.
 | **W1** | Skeleton | Wagtail + Postgres, page types, menus, Docker, `make ci`, agent context (`AGENTS.md`, `context/`) |
 | **W2** | Core module + tests | Navigation extracted into `navigation/services.py`, template tag as adapter, contract tests |
 | **W2+** | Test hardening | Seams audit, "returned nothing" litmus test, Hypothesis property tests, pinned counterexamples, manual mutation gate |
+| **W2++** | Architecture & security | ADR + AI port (`assistant/`), import-linter boundaries, threat model (OWASP LLM Top 10), SAST + gitleaks + pip-audit, output guardrail with negative tests, CI workflow |
 | **W3** | LLM | Editor assistant in the admin: suggests menu structure and link titles from the page tree, validated by the service contract |
 | **W4** | RAG + MCP | RAG over published page content for an on-site Q&A widget; MCP server exposing pages and menus (read, draft changes) via the navigation service |
 | **W5** | Evals | Labelled dataset for Q&A answers and menu suggestions, automated eval run in CI, quality report |
 
-**Status:** W1, W2 and test hardening done. Specs: [01 core module](docs/specs/01-core-module.md),
-[02 test hardening](docs/specs/02-test-hardening.md).
+**Status:** W1, W2, test hardening and the architecture & security baseline done. Specs:
+[01 core module](docs/specs/01-core-module.md), [02 test hardening](docs/specs/02-test-hardening.md).
+Decisions: [ADR 0001](docs/adr/0001-architecture-and-ai-boundary.md). Security:
+[threat model](docs/security/threat-model.md).
 
 ## Quick start
 
@@ -75,12 +78,16 @@ Run `make` (or `make help`) to list all targets.
 | Setup | `help`, `install`, `env`, `setup` |
 | Run | `run` (`PORT=`), `shell`, `superuser` |
 | Database | `migrations`, `migrate`, `seed` (`ARGS=--force`), `db-up`, `db-down`, `db-shell`, `db-reset` (`FORCE=1`), `dump`, `restore FILE=...` |
-| Quality | `lint`, `format`, `test` (`ARGS=`), `cov`, `check`, `ci` |
+| Quality | `lint` (incl. bandit SAST rules), `format`, `test` (`ARGS=`), `cov`, `check`, `arch` (import-linter), `security` (gitleaks + pip-audit), `ci` |
 | Static & Wagtail | `collectstatic`, `update-index`, `fixtree` |
 | Docker | `up`, `down`, `build`, `logs` (`SERVICE=`), `dc-shell`, `dc-migrate`, `dc-seed`, `dc-superuser`, `dc-test` |
 | Maintenance | `lock`, `upgrade`, `clean` |
 
 Common variables: `SETTINGS` (default `config.settings.dev`), `UV`, `DC`.
+
+`make ci` is the single verification command (also run by GitHub Actions on every PR):
+lint + SAST, architecture contracts, tests, Django checks, secret scan and dependency audit.
+It needs Postgres (`make db-up`) and Docker (for gitleaks); no LLM API key is required.
 
 Examples:
 
@@ -128,12 +135,14 @@ make dc-seed && make dc-superuser
 
 ```
 config/            settings (base/dev/prod), urls, wsgi/asgi
+assistant/         AI editor assistant: domain (port, DTOs, guardrail) / application / infrastructure
 core/              shared StreamField blocks
 home/              HomePage, StandardPage, ContactPage, seed_site command
 navigation/        Menu snippet, MenuItem, SubMenuItem, navigation service, {% menu %} tag
 templates/         base.html, page templates, block templates, menu templates
 static/            css/site.css, js/nav.js
 tests/             pytest-django test suite (contracts/: contract, property and regression tests)
+docs/              specs/, adr/ (architecture decisions), security/threat-model.md
 ```
 
 ## Pages
@@ -186,6 +195,9 @@ All settings come from environment variables (or `.env`, which is git-ignored). 
 
 - `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`
 - `DATABASE_URL`, `EMAIL_URL`, `WAGTAILADMIN_BASE_URL`
+
+Optional `LLM_*` variables configure the editor assistant (OpenAI-compatible endpoint, local
+Ollama by default). `LLM_API_KEY` is loaded as a secret and never appears in errors or logs.
 
 Production settings (`config.settings.prod`) enable HTTPS redirect, HSTS, secure cookies and
 WhiteNoise compressed/manifest static files. TLS is expected to terminate at a reverse proxy that

@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_DB: wagtail
+          POSTGRES_USER: wagtail
+          POSTGRES_PASSWORD: wagtail
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U wagtail"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # gitleaks scans the whole history
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Create .env from the example (dummy values, no real secrets)
+        run: make env
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Lint + SAST + architecture + tests + Django checks + secret scan + audit
+        run: make ci

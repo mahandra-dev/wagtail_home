@@ -74,6 +74,29 @@ self-referencing FK, so deeper levels or cycles are impossible.
 ### `navigation/templatetags/navigation_tags.py` (`{% load navigation_tags %}`)
 - `menu(context, slug, template="navigation/menu.html")` — thin adapter over the service; simple tag; takes `page` and `request` from context and renders the template with `menu_slug`, `links`, `request`.
 
+### `navigation/text.py`
+- `normalize_link_title(value) -> str` — pure (no Django): strips whitespace; a title with no visible character (whitespace / Unicode `Cf`) becomes `""`. Re-exported by `navigation/models.py`; reused by the assistant guardrail.
+
+## Module: assistant (`assistant/`) — layered, see [ADR 0001](../docs/adr/0001-architecture-and-ai-boundary.md)
+
+### Overview
+AI editor assistant (W3+). Not a Django app yet (no models, not in `INSTALLED_APPS`). Layers are
+enforced by import-linter (`make arch`): `infrastructure → application → domain`.
+
+### `assistant/domain/` (pure Python, no Django / LLM SDK / pydantic)
+- `models.py` — frozen dataclasses `PageNode(page_id, title, live, show_in_menus, parent_id)`, `SuggestionRequest(menu_slug, pages)`, `SuggestedItem(title, page_id, url, children)`, `MenuSuggestion(items, reasoning)`.
+- `ports.py` — `MenuSuggesterPort` (Protocol): `suggest(request) -> MenuSuggestion`; output is untrusted.
+- `errors.py` — `SuggestionRejected(code, message)` (`ValueError`); stable `code`s: `external_url`, `missing_page`, `unknown_page`, `hidden_page`, `duplicate_page`, `empty_title`, `title_too_long`, `too_deep`, `too_many_items`, `reasoning_too_long`.
+- `guards.py` — `validate_suggestion(suggestion, pages) -> MenuSuggestion` (normalized copy or raise); limits `MAX_TOP_LEVEL_ITEMS=8`, `MAX_CHILDREN_PER_ITEM=8`, `MAX_TITLE_LENGTH=60`, `MAX_REASONING_LENGTH=1000`.
+
+### `assistant/application/suggest_menu.py`
+- `suggest_menu(menu_slug, pages, suggester) -> MenuSuggestion` — builds the request, calls the port, always runs the guardrail.
+
+### `assistant/infrastructure/`
+- `pages.py` — `load_page_nodes() -> list[PageNode]`: Wagtail tree (depth > 1) mapped to DTOs.
+- `fake.py` — `FakeMenuSuggester(response)`: scripted port implementation; records `requests`.
+- `llm/settings.py` — `LLMSettings` (pydantic-settings, prefix `LLM_`): `base_url`, `api_key: SecretStr | None`, `model`, `timeout_seconds`, `max_tokens`; `hide_input_in_errors=True`, empty env values ignored, whitespace in the key rejected.
+
 ## Module: core (`core/`)
 
 ### Overview
@@ -102,6 +125,8 @@ Shared StreamField blocks; no models.
 | `static/css/site.css` | Site stylesheet. |
 
 ## Tests (`tests/`)
+
+- `tests/assistant/` — guardrail negative tests (`test_guards.py`), secret-masking tests (`test_llm_settings.py`), Wagtail adapter tests (`test_pages_adapter.py`).
 | File | Covers |
 | :--- | :--- |
 | `tests/conftest.py` | Fixtures `root_page`, `seeded` (runs `seed_site`, returns `{slug: specific page}`). |
