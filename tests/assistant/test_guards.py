@@ -140,3 +140,59 @@ def test_flood_of_children_is_rejected():
 def test_oversized_reasoning_is_rejected():
     item = SuggestedItem(title="About", page_id=2)
     assert rejected(item, reasoning="a" * (MAX_REASONING_LENGTH + 1)) == "reasoning_too_long"
+
+
+# ---------------------------------------- business invariant: action vs current menu
+
+
+def run_with_menu(*items, current=frozenset({2})):
+    fake = FakeMenuSuggester(MenuSuggestion(items=tuple(items)))
+    return suggest_menu("main", PAGES, fake, current)
+
+
+@pytest.mark.parametrize(
+    ("page_id", "action"),
+    [(2, "add"), (3, "keep"), (3, "rename")],
+    ids=["add-existing", "keep-missing", "rename-missing"],
+)
+def test_action_must_match_the_current_menu(page_id, action):
+    with pytest.raises(SuggestionRejected) as exc:
+        run_with_menu(SuggestedItem(title="X", page_id=page_id, action=action))
+    assert exc.value.code == "action_mismatch"
+
+
+def test_consistent_actions_pass():
+    result = run_with_menu(
+        SuggestedItem(title="About", page_id=2, action="keep"),
+        SuggestedItem(title="Services", page_id=3, action="add"),
+    )
+    assert [i.action for i in result.items] == ["keep", "add"]
+
+
+def test_unknown_action_is_rejected():
+    assert rejected(SuggestedItem(title="About", page_id=2, action="delete")) == "bad_action"
+
+
+@pytest.mark.parametrize("confidence", [-0.1, 1.5])
+def test_confidence_out_of_range_is_rejected(confidence):
+    fake = FakeMenuSuggester(MenuSuggestion(items=(), confidence=confidence))
+    with pytest.raises(SuggestionRejected) as exc:
+        suggest_menu("main", PAGES, fake)
+    assert exc.value.code == "bad_confidence"
+
+
+def test_all_action_mismatches_are_reported_in_one_error():
+    """A model fixes every mismatch in one retry only if it hears about all of them."""
+    item = SuggestedItem(
+        title="About",
+        page_id=2,
+        action="add",
+        children=(SuggestedItem(title="Services", page_id=3, action="keep"),),
+    )
+    with pytest.raises(SuggestionRejected) as exc:
+        run_with_menu(item, SuggestedItem(title="Home", page_id=1, action="add"))
+    message = str(exc.value)
+    assert exc.value.code == "action_mismatch"
+    assert "page 2: 'add' should be keep or rename" in message
+    assert "page 3: 'keep' should be add" in message
+    assert "page 1" not in message  # page 1 is not in the menu, so 'add' is right

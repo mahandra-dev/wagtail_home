@@ -26,6 +26,7 @@ CSRF_TRUSTED_ORIGINS = env("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 INSTALLED_APPS = [
     # Project apps
+    "assistant",
     "core",
     "home",
     "navigation",

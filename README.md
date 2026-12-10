@@ -47,8 +47,9 @@ depend on templates.
 | **W4** | RAG + MCP | RAG over published page content for an on-site Q&A widget; MCP server exposing pages and menus (read, draft changes) via the navigation service |
 | **W5** | Evals | Labelled dataset for Q&A answers and menu suggestions, automated eval run in CI, quality report |
 
-**Status:** W1, W2, test hardening and the architecture & security baseline done. Specs:
-[01 core module](docs/specs/01-core-module.md), [02 test hardening](docs/specs/02-test-hardening.md).
+**Status:** W1, W2, test hardening, the architecture & security baseline and the W3 LLM menu
+assistant (CLI) done. Specs: [01 core module](docs/specs/01-core-module.md),
+[02 test hardening](docs/specs/02-test-hardening.md), [03 LLM assistant](docs/specs/03-llm-assistant.md).
 Decisions: [ADR 0001](docs/adr/0001-architecture-and-ai-boundary.md). Security:
 [threat model](docs/security/threat-model.md).
 
@@ -76,7 +77,7 @@ Run `make` (or `make help`) to list all targets.
 | Area | Targets |
 |---|---|
 | Setup | `help`, `install`, `env`, `setup` |
-| Run | `run` (`PORT=`), `shell`, `superuser` |
+| Run | `run` (`PORT=`), `shell`, `superuser`, `suggest-menu` (`MENU=main`) |
 | Database | `migrations`, `migrate`, `seed` (`ARGS=--force`), `db-up`, `db-down`, `db-shell`, `db-reset` (`FORCE=1`), `dump`, `restore FILE=...` |
 | Quality | `lint` (incl. bandit SAST rules), `format`, `test` (`ARGS=`), `cov`, `check`, `arch` (import-linter), `security` (gitleaks + pip-audit), `ci` |
 | Static & Wagtail | `collectstatic`, `update-index`, `fixtree` |
@@ -196,8 +197,35 @@ All settings come from environment variables (or `.env`, which is git-ignored). 
 - `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`
 - `DATABASE_URL`, `EMAIL_URL`, `WAGTAILADMIN_BASE_URL`
 
-Optional `LLM_*` variables configure the editor assistant (OpenAI-compatible endpoint, local
-Ollama by default). `LLM_API_KEY` is loaded as a secret and never appears in errors or logs.
+Optional `LLM_*` variables configure the editor assistant (see below). `LLM_API_KEY` is loaded
+as a secret and never appears in errors or logs.
+
+## AI menu assistant
+
+`make suggest-menu MENU=main` asks an LLM to propose a structure and titles for a menu. The model
+looks at the site through two read-only tools (`list_pages`, `get_menu`) and answers with JSON that
+matches a strict schema. The answer is validated against the real page tree: only live in-menu
+pages, no URLs, one dropdown level, and actions consistent with the current menu. Tool calls and
+the answer stream to the terminal. The command only prints a suggestion; it never edits the menu.
+Details: [spec 03](docs/specs/03-llm-assistant.md).
+
+Any OpenAI-compatible endpoint works. Set it in `.env`:
+
+```bash
+# OpenAI
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_MODEL=gpt-4o-mini
+LLM_API_KEY=sk-...                 # your key; .env is git-ignored
+
+# or local Ollama (no key): ollama serve && ollama pull qwen2.5:7b
+LLM_BASE_URL=http://localhost:11434/v1
+LLM_MODEL=qwen2.5:7b
+```
+
+Limits: `LLM_TIMEOUT_SECONDS`, `LLM_MAX_TOKENS`, `LLM_MAX_RETRIES`, `LLM_MAX_TOOL_ROUNDS`.
+
+**Tests need no key and no network:** `make test` (or `make ci`) runs the whole LLM path against
+`httpx.MockTransport`, which replays OpenAI-style streaming responses (`tests/assistant/llm/`).
 
 Production settings (`config.settings.prod`) enable HTTPS redirect, HSTS, secure cookies and
 WhiteNoise compressed/manifest static files. TLS is expected to terminate at a reverse proxy that

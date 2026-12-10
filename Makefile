@@ -27,7 +27,7 @@ BACKUP_DIR = backups
 
 .PHONY: help install env setup \
         run shell superuser \
-        migrations migrate seed db-up db-down db-shell db-reset dump restore \
+        migrations migrate seed suggest-menu db-up db-down db-shell db-reset dump restore \
         lint format test cov check arch security ci \
         collectstatic update-index fixtree \
         up down build logs dc-shell dc-migrate dc-seed dc-superuser dc-test \
@@ -76,6 +76,10 @@ migrate: ## Apply migrations
 
 seed: ## Seed demo pages and menus (seed_site; ARGS=--force to recreate)
 	$(MANAGE) seed_site $(ARGS)
+
+MENU ?= main
+suggest-menu: ## Stream an AI suggestion for a menu (MENU=main; needs LLM_* in .env)
+	$(MANAGE) suggest_menu $(MENU)
 
 db-up: ## Start only the Postgres container (waits until healthy)
 	$(DC) up -d --wait db

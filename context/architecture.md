@@ -61,20 +61,33 @@ graph TD
 ### 4. AI Assistant (`assistant/`, layered)
 - **Domain** (`assistant/domain/`): DTOs, `MenuSuggesterPort`, `SuggestionRejected`, guardrail
   `validate_suggestion`. Pure Python; reuses `navigation/text.py`.
-- **Application** (`assistant/application/`): `suggest_menu` = port call + guardrail, always.
-- **Infrastructure** (`assistant/infrastructure/`): Wagtail page-tree loader, fake suggester,
-  `LLMSettings`; the real LLM client arrives in W3.
+- **Application** (`assistant/application/`): `stream_menu_suggestion` / `suggest_menu` = port
+  stream + guardrail on the final result, always.
+- **Infrastructure** (`assistant/infrastructure/`): page-tree and menu loaders, fake suggester,
+  `llm/` = `ChatClient` (httpx SSE, OpenAI-compatible), Pydantic output schema, `ToolRegistry`
+  with `list_pages` / `get_menu`, `OpenAICompatSuggester` (the port adapter).
+- **Management** (`assistant/management/commands/suggest_menu.py`): composition root, streams
+  events to the terminal.
 - **Boundaries** (import-linter, `make arch`): domain imports no `django`/`wagtail`/`pydantic`/
-  LLM SDKs; `infrastructure → application → domain`; site apps never import `assistant`.
+  LLM SDKs; `management → infrastructure → application → domain`; site apps never import
+  `assistant` (it is enabled only by name in `INSTALLED_APPS`).
 
 ```mermaid
 graph LR
-    Infra["assistant.infrastructure<br/>pages · fake · llm.settings"] --> App["assistant.application<br/>suggest_menu"]
+    Cmd["assistant.management<br/>suggest_menu command"] --> Infra
+    Cmd --> App
+    Infra["assistant.infrastructure<br/>pages · menus · fake · llm.*"] --> App["assistant.application<br/>stream_menu_suggestion"]
     App --> Dom["assistant.domain<br/>ports · models · guards"]
     Infra --> Dom
     Dom --> Text["navigation/text.py<br/>(pure)"]
-    Infra --> Wagtail[("Wagtail Page tree")]
+    Infra --> Wagtail[("Wagtail Page tree / Menu")]
+    Infra -->|"HTTPS SSE /chat/completions"| LLM["OpenAI-compatible LLM<br/>(OpenAI / Ollama)"]
 ```
+
+Request flow of `suggest_menu main`: load page snapshot + current menu IDs → model call with JSON
+Schema and tools → tool rounds (allowlist, validated args, truncated output) → JSON parsed by
+Pydantic → domain guardrail (self-correction retries on failure) → `done` → guardrail again in the
+application layer → printed. See [spec 03](../docs/specs/03-llm-assistant.md).
 
 ## Data Flow & Lifecycle
 

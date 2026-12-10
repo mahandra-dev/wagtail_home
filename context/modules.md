@@ -80,22 +80,33 @@ self-referencing FK, so deeper levels or cycles are impossible.
 ## Module: assistant (`assistant/`) — layered, see [ADR 0001](../docs/adr/0001-architecture-and-ai-boundary.md)
 
 ### Overview
-AI editor assistant (W3+). Not a Django app yet (no models, not in `INSTALLED_APPS`). Layers are
-enforced by import-linter (`make arch`): `infrastructure → application → domain`.
+AI editor assistant ([spec 03](../docs/specs/03-llm-assistant.md)). A Django app without models
+(`assistant/apps.py`, in `INSTALLED_APPS`). Layers are enforced by import-linter (`make arch`):
+`management → infrastructure → application → domain`.
 
 ### `assistant/domain/` (pure Python, no Django / LLM SDK / pydantic)
-- `models.py` — frozen dataclasses `PageNode(page_id, title, live, show_in_menus, parent_id)`, `SuggestionRequest(menu_slug, pages)`, `SuggestedItem(title, page_id, url, children)`, `MenuSuggestion(items, reasoning)`.
-- `ports.py` — `MenuSuggesterPort` (Protocol): `suggest(request) -> MenuSuggestion`; output is untrusted.
-- `errors.py` — `SuggestionRejected(code, message)` (`ValueError`); stable `code`s: `external_url`, `missing_page`, `unknown_page`, `hidden_page`, `duplicate_page`, `empty_title`, `title_too_long`, `too_deep`, `too_many_items`, `reasoning_too_long`.
-- `guards.py` — `validate_suggestion(suggestion, pages) -> MenuSuggestion` (normalized copy or raise); limits `MAX_TOP_LEVEL_ITEMS=8`, `MAX_CHILDREN_PER_ITEM=8`, `MAX_TITLE_LENGTH=60`, `MAX_REASONING_LENGTH=1000`.
+- `models.py` — frozen dataclasses `PageNode(page_id, title, live, show_in_menus, parent_id)`, `SuggestionRequest(menu_slug, pages, current_page_ids)`, `SuggestedItem(title, page_id, url, children, action)`, `MenuSuggestion(items, reasoning, confidence)`, `SuggestionEvent(kind, data, suggestion)`; `Action = Literal["keep","add","rename"]`, `EventKind`.
+- `ports.py` — `MenuSuggesterPort` (Protocol): `stream(request) -> Iterator[SuggestionEvent]`, ending with one `done` event; its suggestion is untrusted.
+- `errors.py` — `SuggestionRejected(code, message)` (`ValueError`); codes: `external_url`, `missing_page`, `unknown_page`, `hidden_page`, `duplicate_page`, `empty_title`, `title_too_long`, `too_deep`, `too_many_items`, `reasoning_too_long`, `bad_action`, `action_mismatch`, `bad_confidence`. `LLMError(code, message)` → `LLMUnavailableError` (transient, after retries), `LLMRequestError` (4xx), `LLMContractError` (`refusal`, `truncated`, `invalid_output`, `tool_rounds_exceeded`, `no_result`).
+- `guards.py` — `validate_suggestion(suggestion, pages, current_page_ids=frozenset()) -> MenuSuggestion` (normalized copy or raise); limits `MAX_TOP_LEVEL_ITEMS=8`, `MAX_CHILDREN_PER_ITEM=8`, `MAX_TITLE_LENGTH=60`, `MAX_REASONING_LENGTH=1000`; invariant: `add` ⇔ page not in the current menu.
 
 ### `assistant/application/suggest_menu.py`
-- `suggest_menu(menu_slug, pages, suggester) -> MenuSuggestion` — builds the request, calls the port, always runs the guardrail.
+- `stream_menu_suggestion(menu_slug, pages, suggester, current_page_ids) -> Iterator[SuggestionEvent]` — relays events; the `done` event carries the guardrail-validated suggestion.
+- `suggest_menu(...) -> MenuSuggestion` — non-streaming variant.
 
 ### `assistant/infrastructure/`
-- `pages.py` — `load_page_nodes() -> list[PageNode]`: Wagtail tree (depth > 1) mapped to DTOs.
-- `fake.py` — `FakeMenuSuggester(response)`: scripted port implementation; records `requests`.
-- `llm/settings.py` — `LLMSettings` (pydantic-settings, prefix `LLM_`): `base_url`, `api_key: SecretStr | None`, `model`, `timeout_seconds`, `max_tokens`; `hide_input_in_errors=True`, empty env values ignored, whitespace in the key rejected.
+- `pages.py` — `load_page_nodes() -> list[PageNode]` (Wagtail tree, depth > 1); `list_menu_pages(parent_id, *, limit) -> list[dict] | None` (live in-menu pages only, with `has_children`).
+- `menus.py` — `load_menu_tree(slug) -> list[dict] | None` (visible items, URLs hidden); `current_menu_page_ids(slug) -> frozenset[int]`.
+- `fake.py` — `FakeMenuSuggester(response, events=())`: scripted port implementation; records `requests`.
+- `llm/settings.py` — `LLMSettings` (prefix `LLM_`): `base_url`, `api_key: SecretStr | None`, `model`, `timeout_seconds`, `max_tokens`, `max_retries`, `max_tool_rounds`; `hide_input_in_errors=True`.
+- `llm/client.py` — `ChatClient(settings, *, transport=None, sleep=time.sleep)`: `stream_chat(messages, *, tools, tool_choice, response_format) -> Iterator[str | ChatResult]`; httpx SSE; retries 429/5xx/network with backoff; logs model, latency_ms, tokens. `ChatResult`, `ToolCall`.
+- `llm/schemas.py` — Pydantic `MenuSuggestionOut` / `ItemOut` / `ChildOut` (+ `to_domain()`); `strict_json_schema(model)`; `response_format()`.
+- `llm/tools.py` — `ToolRegistry(tools, max_output_chars=4000)` with `specs()` / `execute(name, raw_arguments) -> ToolOutcome`; `Tool`, `ToolError`; `default_registry()` = `list_pages` (`ListPagesArgs`) + `get_menu` (`GetMenuArgs`).
+- `llm/suggester.py` — `OpenAICompatSuggester(client, tools, *, max_tool_rounds, max_validation_retries=2)`: implements the port (tool loop, refusal / length handling, self-correction).
+- `llm/factory.py` — `build_suggester(settings=None)`.
+
+### `assistant/management/commands/suggest_menu.py`
+- `manage.py suggest_menu <slug>` (`make suggest-menu MENU=...`): composition root; streams `tool_start` / `tool_result` / `delta` / `retry` / `done` to stdout; `LLMError` / `SuggestionRejected` → `CommandError`.
 
 ## Module: core (`core/`)
 
@@ -127,6 +138,7 @@ Shared StreamField blocks; no models.
 ## Tests (`tests/`)
 
 - `tests/assistant/` — guardrail negative tests (`test_guards.py`), secret-masking tests (`test_llm_settings.py`), Wagtail adapter tests (`test_pages_adapter.py`).
+- `tests/assistant/llm/` — offline LLM tests over `ScriptedTransport` (`fakes.py`): transport (`test_client.py`), adapter loop (`test_suggester.py`), real tools (`test_tools.py`), command (`test_command.py`).
 | File | Covers |
 | :--- | :--- |
 | `tests/conftest.py` | Fixtures `root_page`, `seeded` (runs `seed_site`, returns `{slug: specific page}`). |
