@@ -7,66 +7,134 @@ Quick-reference catalog of function and method signatures, arguments, and return
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
-| `suggest_menu` | `suggest_menu(menu_slug: str, pages: Sequence[PageNode], suggester: MenuSuggesterPort) -> MenuSuggestion` | L10 | 3 |
+| `stream_menu_suggestion` | `stream_menu_suggestion(menu_slug: str, pages: Sequence[PageNode], suggester: MenuSuggesterPort, current_page_ids: frozenset[int]) -> Iterator[SuggestionEvent]` | L11 | 4 |
+| `suggest_menu` | `suggest_menu(menu_slug: str, pages: Sequence[PageNode], suggester: MenuSuggesterPort, current_page_ids: frozenset[int]) -> MenuSuggestion` | L37 | 6 |
+
+## [`assistant/apps.py`](../assistant/apps.py)
+
+### Classes
+- **`class AssistantConfig`** (L4)
 
 ## [`assistant/domain/errors.py`](../assistant/domain/errors.py)
 
 ### Classes
 - **`class SuggestionRejected`** (L4)
   *A suggestion broke a guardrail. `code` is stable and machine-readable.*
+- **`class LLMError`** (L12)
+  *Base for failures of the AI model behind a port. `code` is stable.*
+- **`class LLMUnavailableError`** (L20)
+  *Transient failure (timeouts, 429, 5xx, network) that persisted after the retries.*
+- **`class LLMRequestError`** (L24)
+  *The provider refused the request (400/401/403/...); retrying cannot help.*
+- **`class LLMContractError`** (L28)
+  *The model answered, but not with a valid result: refusal, truncation, invalid output*
 
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
-| `SuggestionRejected.__init__` | `__init__(self, code: str, message: str)` | L7 | 0 |
+| `SuggestionRejected.__init__` | `__init__(self, code: str, message: str)` | L7 | 2 |
+| `LLMError.__init__` | `__init__(self, code: str, message: str)` | L15 | 2 |
 
 ## [`assistant/domain/guards.py`](../assistant/domain/guards.py)
 
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
-| `_check_item` | `_check_item(item: SuggestedItem, pages: dict[int, PageNode], seen: set[int]) -> SuggestedItem` | L25 | 1 |
-| `_check_count` | `_check_count(items: Iterable[SuggestedItem], limit: int) -> None` | L47 | 1 |
-| `validate_suggestion` | `validate_suggestion(suggestion: MenuSuggestion, pages: Iterable[PageNode]) -> MenuSuggestion` | L52 | 1 |
+| `_check_item` | `_check_item(item: SuggestedItem, pages: dict[int, PageNode], seen: set[int], current: frozenset[int]) -> SuggestedItem` | L29 | 1 |
+| `_check_count` | `_check_count(items: Iterable[SuggestedItem], limit: int) -> None` | L61 | 1 |
+| `validate_suggestion` | `validate_suggestion(suggestion: MenuSuggestion, pages: Iterable[PageNode], current_page_ids: frozenset[int]) -> MenuSuggestion` | L66 | 2 |
 
 ### Types & Interfaces
-- `type_alias MAX_TOP_LEVEL_ITEMS` (L19)
-- `type_alias MAX_CHILDREN_PER_ITEM` (L20)
-- `type_alias MAX_TITLE_LENGTH` (L21)
-- `type_alias MAX_REASONING_LENGTH` (L22)
+- `type_alias MAX_TOP_LEVEL_ITEMS` (L22)
+- `type_alias MAX_CHILDREN_PER_ITEM` (L23)
+- `type_alias MAX_TITLE_LENGTH` (L24)
+- `type_alias MAX_REASONING_LENGTH` (L25)
 
 ## [`assistant/domain/models.py`](../assistant/domain/models.py)
 
 ### Classes
-- **`class PageNode`** (L9)
+- **`class PageNode`** (L16)
   *A page the assistant may know about (a snapshot of the Wagtail tree).*
-- **`class SuggestionRequest`** (L20)
+- **`class SuggestionRequest`** (L27)
   *What the assistant is asked: propose items for menu `menu_slug` from `pages`.*
-- **`class SuggestedItem`** (L28)
+- **`class SuggestedItem`** (L39)
   *One proposed menu entry.*
-- **`class MenuSuggestion`** (L42)
+- **`class MenuSuggestion`** (L54)
+- **`class SuggestionEvent`** (L61)
+  *A streamed progress event; the final `done` event carries the suggestion.*
 
 ## [`assistant/domain/ports.py`](../assistant/domain/ports.py)
 
 ### Classes
-- **`class MenuSuggesterPort`** (L11)
+- **`class MenuSuggesterPort`** (L13)
 
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
-| `MenuSuggesterPort.suggest` | `suggest(self, request: SuggestionRequest) -> MenuSuggestion` | L12 | 1 |
+| `MenuSuggesterPort.stream` | `stream(self, request: SuggestionRequest) -> Iterator[SuggestionEvent]` | L14 | 1 |
 
 ## [`assistant/infrastructure/fake.py`](../assistant/infrastructure/fake.py)
 
 ### Classes
-- **`class FakeMenuSuggester`** (L6)
+- **`class FakeMenuSuggester`** (L8)
   *Implements `MenuSuggesterPort`; records every request it receives.*
 
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
-| `FakeMenuSuggester.__init__` | `__init__(self, response: MenuSuggestion)` | L9 | 1 |
-| `FakeMenuSuggester.suggest` | `suggest(self, request: SuggestionRequest) -> MenuSuggestion` | L13 | 1 |
+| `FakeMenuSuggester.__init__` | `__init__(self, response: MenuSuggestion, events: tuple[SuggestionEvent, ...])` | L11 | 3 |
+| `FakeMenuSuggester.stream` | `stream(self, request: SuggestionRequest) -> Iterator[SuggestionEvent]` | L16 | 1 |
+
+## [`assistant/infrastructure/llm/client.py`](../assistant/infrastructure/llm/client.py)
+
+### Classes
+- **`class ToolCall`** (L34)
+- **`class ChatResult`** (L41)
+- **`class ChatClient`** (L63)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `_is_transient` | `_is_transient(status: int) -> bool` | L52 | 1 |
+| `_retry_delay` | `_retry_delay(attempt: int, retry_after: str \| None) -> float` | L56 | 1 |
+| `ChatClient.__init__` | `__init__(self, settings: LLMSettings)` | L64 | 3 |
+| `ChatClient.stream_chat` | `stream_chat(self, messages: list[dict[str, Any]]) -> Iterator[str \| ChatResult]` | L86 | 2 |
+| `ChatClient._open` | `_open(self, body: dict[str, Any]) -> httpx.Response` | L133 | 1 |
+| `ChatClient._backoff` | `_backoff(self, attempt: int, retry_after: str \| None, reason: str) -> None` | L161 | 1 |
+| `ChatClient._error_detail` | `_error_detail(response: httpx.Response) -> str` | L167 | 1 |
+| `ChatClient._read_stream` | `_read_stream(response: httpx.Response, result: ChatResult) -> Iterator[str]` | L182 | 1 |
+
+### Types & Interfaces
+- `type_alias CONNECT_TIMEOUT_SECONDS` (L27)
+- `type_alias BACKOFF_BASE_SECONDS` (L28)
+- `type_alias BACKOFF_MAX_SECONDS` (L29)
+- `type_alias ERROR_DETAIL_CHARS` (L30)
+
+## [`assistant/infrastructure/llm/factory.py`](../assistant/infrastructure/llm/factory.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `build_suggester` | `build_suggester(settings: LLMSettings \| None) -> OpenAICompatSuggester` | L9 | 1 |
+
+## [`assistant/infrastructure/llm/schemas.py`](../assistant/infrastructure/llm/schemas.py)
+
+### Classes
+- **`class _Strict`** (L39)
+- **`class ChildOut`** (L43)
+- **`class ItemOut`** (L49)
+- **`class MenuSuggestionOut`** (L56)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `strict_json_schema` | `strict_json_schema(model: type[BaseModel]) -> dict[str, Any]` | L82 | 1 |
+| `response_format` | `response_format() -> dict[str, Any]` | L104 | 1 |
+| `MenuSuggestionOut.to_domain` | `to_domain(self) -> MenuSuggestion` | L63 | 1 |
+
+### Types & Interfaces
+- `type_alias SCHEMA_NAME` (L23)
+- `type_alias _UNSUPPORTED_IN_STRICT` (L24)
 
 ## [`assistant/infrastructure/llm/settings.py`](../assistant/infrastructure/llm/settings.py)
 
@@ -76,14 +144,84 @@ Quick-reference catalog of function and method signatures, arguments, and return
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
-| `LLMSettings._no_whitespace` | `_no_whitespace(cls, value: SecretStr \| None) -> SecretStr \| None` | L24 | 0 |
+| `LLMSettings._no_whitespace` | `_no_whitespace(cls, value: SecretStr \| None) -> SecretStr \| None` | L26 | 0 |
+
+## [`assistant/infrastructure/llm/suggester.py`](../assistant/infrastructure/llm/suggester.py)
+
+### Classes
+- **`class OpenAICompatSuggester`** (L45)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `_describe` | `_describe(exc: ValidationError \| SuggestionRejected) -> str` | L156 | 1 |
+| `OpenAICompatSuggester.__init__` | `__init__(self, client: ChatClient, tools: ToolRegistry)` | L46 | 3 |
+| `OpenAICompatSuggester.stream` | `stream(self, request: SuggestionRequest) -> Iterator[SuggestionEvent]` | L59 | 1 |
+| `OpenAICompatSuggester._run_tools` | `_run_tools(self, result: ChatResult, messages: list[dict[str, Any]])` | L132 | 1 |
+
+### Types & Interfaces
+- `type_alias MAX_VALIDATION_RETRIES` (L28)
+- `type_alias FEEDBACK_ERRORS` (L29)
+- `type_alias SYSTEM_PROMPT` (L31)
+
+## [`assistant/infrastructure/llm/tools.py`](../assistant/infrastructure/llm/tools.py)
+
+### Classes
+- **`class ToolError`** (L32)
+  *An expected failure the model may recover from (e.g. "page not found").*
+- **`class Tool`** (L37)
+- **`class ToolOutcome`** (L53)
+- **`class ToolRegistry`** (L58)
+- **`class ListPagesArgs`** (L110)
+- **`class GetMenuArgs`** (L120)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `_list_pages` | `_list_pages(args: ListPagesArgs) -> dict[str, Any]` | L125 | 0 |
+| `_get_menu` | `_get_menu(args: GetMenuArgs) -> dict[str, Any]` | L136 | 0 |
+| `default_registry` | `default_registry() -> ToolRegistry` | L143 | 3 |
+| `Tool.spec` | `spec(self) -> dict[str, Any]` | L43 | 1 |
+| `ToolRegistry.__init__` | `__init__(self, tools: list[Tool], max_output_chars: int)` | L59 | 3 |
+| `ToolRegistry.names` | `names(self) -> list[str]` | L64 | 0 |
+| `ToolRegistry.specs` | `specs(self) -> list[dict[str, Any]]` | L67 | 2 |
+| `ToolRegistry.execute` | `execute(self, name: str, raw_arguments: str) -> ToolOutcome` | L70 | 2 |
+| `ToolRegistry._error` | `_error(self, code: str, message: str) -> ToolOutcome` | L94 | 1 |
+| `ToolRegistry._truncate` | `_truncate(self, text: str) -> str` | L100 | 2 |
+
+### Types & Interfaces
+- `type_alias MAX_OUTPUT_CHARS` (L27)
+- `type_alias MAX_PAGES_PER_CALL` (L28)
+- `type_alias TOOL_NAME_ECHO_CHARS` (L29)
+
+## [`assistant/infrastructure/menus.py`](../assistant/infrastructure/menus.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `load_menu_tree` | `load_menu_tree(slug: str) -> list[dict] \| None` | L6 | 2 |
+| `current_menu_page_ids` | `current_menu_page_ids(slug: str) -> frozenset[int]` | L30 | 2 |
 
 ## [`assistant/infrastructure/pages.py`](../assistant/infrastructure/pages.py)
 
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
-| `load_page_nodes` | `load_page_nodes() -> list[PageNode]` | L8 | 2 |
+| `load_page_nodes` | `load_page_nodes() -> list[PageNode]` | L8 | 3 |
+| `list_menu_pages` | `list_menu_pages(parent_id: int \| None) -> list[dict] \| None` | L25 | 1 |
+
+## [`assistant/management/commands/suggest_menu.py`](../assistant/management/commands/suggest_menu.py)
+
+### Classes
+- **`class Command`** (L16)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `Command.add_arguments` | `add_arguments(self, parser)` | L19 | 0 |
+| `Command.handle` | `handle(self)` | L22 | 0 |
+| `Command._show` | `_show(self, event)` | L35 | 1 |
+| `Command._summary` | `_summary(self, suggestion: MenuSuggestion, data: dict)` | L54 | 1 |
 
 ## [`config/settings/base.py`](../config/settings/base.py)
 
@@ -94,40 +232,40 @@ Quick-reference catalog of function and method signatures, arguments, and return
 - `type_alias ALLOWED_HOSTS` (L24)
 - `type_alias CSRF_TRUSTED_ORIGINS` (L25)
 - `type_alias INSTALLED_APPS` (L27)
-- `type_alias MIDDLEWARE` (L56)
-- `type_alias ROOT_URLCONF` (L67)
-- `type_alias TEMPLATES` (L69)
-- `type_alias WSGI_APPLICATION` (L85)
-- `type_alias DATABASES` (L88)
-- `type_alias DEFAULT_AUTO_FIELD` (L92)
-- `type_alias AUTH_PASSWORD_VALIDATORS` (L94)
-- `type_alias LANGUAGE_CODE` (L101)
-- `type_alias TIME_ZONE` (L102)
-- `type_alias USE_I18N` (L103)
-- `type_alias USE_TZ` (L104)
-- `type_alias STATICFILES_FINDERS` (L107)
-- `type_alias STATICFILES_DIRS` (L111)
-- `type_alias STATIC_ROOT` (L112)
-- `type_alias STATIC_URL` (L113)
-- `type_alias MEDIA_ROOT` (L114)
-- `type_alias MEDIA_URL` (L115)
-- `type_alias STORAGES` (L117)
-- `type_alias DATA_UPLOAD_MAX_NUMBER_FIELDS` (L123)
-- `type_alias EMAIL_BACKEND` (L128)
-- `type_alias EMAIL_HOST` (L129)
-- `type_alias EMAIL_PORT` (L130)
-- `type_alias EMAIL_HOST_USER` (L131)
-- `type_alias EMAIL_HOST_PASSWORD` (L132)
-- `type_alias EMAIL_USE_TLS` (L133)
-- `type_alias EMAIL_USE_SSL` (L134)
-- `type_alias DEFAULT_FROM_EMAIL` (L135)
-- `type_alias SERVER_EMAIL` (L136)
-- `type_alias WAGTAIL_SITE_NAME` (L139)
-- `type_alias WAGTAILADMIN_BASE_URL` (L140)
-- `type_alias WAGTAILSEARCH_BACKENDS` (L141)
-- `type_alias WAGTAILDOCS_EXTENSIONS` (L144)
-- `type_alias WAGTAILDOCS_MAX_UPLOAD_SIZE` (L145)
-- `type_alias LOGGING` (L147)
+- `type_alias MIDDLEWARE` (L57)
+- `type_alias ROOT_URLCONF` (L68)
+- `type_alias TEMPLATES` (L70)
+- `type_alias WSGI_APPLICATION` (L86)
+- `type_alias DATABASES` (L89)
+- `type_alias DEFAULT_AUTO_FIELD` (L93)
+- `type_alias AUTH_PASSWORD_VALIDATORS` (L95)
+- `type_alias LANGUAGE_CODE` (L102)
+- `type_alias TIME_ZONE` (L103)
+- `type_alias USE_I18N` (L104)
+- `type_alias USE_TZ` (L105)
+- `type_alias STATICFILES_FINDERS` (L108)
+- `type_alias STATICFILES_DIRS` (L112)
+- `type_alias STATIC_ROOT` (L113)
+- `type_alias STATIC_URL` (L114)
+- `type_alias MEDIA_ROOT` (L115)
+- `type_alias MEDIA_URL` (L116)
+- `type_alias STORAGES` (L118)
+- `type_alias DATA_UPLOAD_MAX_NUMBER_FIELDS` (L124)
+- `type_alias EMAIL_BACKEND` (L129)
+- `type_alias EMAIL_HOST` (L130)
+- `type_alias EMAIL_PORT` (L131)
+- `type_alias EMAIL_HOST_USER` (L132)
+- `type_alias EMAIL_HOST_PASSWORD` (L133)
+- `type_alias EMAIL_USE_TLS` (L134)
+- `type_alias EMAIL_USE_SSL` (L135)
+- `type_alias DEFAULT_FROM_EMAIL` (L136)
+- `type_alias SERVER_EMAIL` (L137)
+- `type_alias WAGTAIL_SITE_NAME` (L140)
+- `type_alias WAGTAILADMIN_BASE_URL` (L141)
+- `type_alias WAGTAILSEARCH_BACKENDS` (L142)
+- `type_alias WAGTAILDOCS_EXTENSIONS` (L145)
+- `type_alias WAGTAILDOCS_MAX_UPLOAD_SIZE` (L146)
+- `type_alias LOGGING` (L148)
 
 ## [`config/settings/dev.py`](../config/settings/dev.py)
 
@@ -173,7 +311,7 @@ Quick-reference catalog of function and method signatures, arguments, and return
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
-| `CallToActionBlock.clean` | `clean(self, value)` | L63 | 3 |
+| `CallToActionBlock.clean` | `clean(self, value)` | L63 | 4 |
 
 ## [`home/apps.py`](../home/apps.py)
 
@@ -221,7 +359,7 @@ Quick-reference catalog of function and method signatures, arguments, and return
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
 | `HomePage.hero_cta_href` | `hero_cta_href(self)` | L71 | 0 |
-| `HomePage.clean` | `clean(self)` | L76 | 3 |
+| `HomePage.clean` | `clean(self)` | L76 | 4 |
 
 ## [`navigation/apps.py`](../navigation/apps.py)
 
@@ -246,11 +384,11 @@ Quick-reference catalog of function and method signatures, arguments, and return
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
 | `LinkFields.__str__` | `__str__(self)` | L53 | 0 |
-| `LinkFields.clean` | `clean(self)` | L56 | 3 |
+| `LinkFields.clean` | `clean(self)` | L56 | 4 |
 | `LinkFields.title` | `title(self)` | L71 | 1 |
 | `LinkFields.get_url` | `get_url(self, request)` | L78 | 2 |
 | `LinkFields.url` | `url(self)` | L84 | 0 |
-| `LinkFields.is_visible` | `is_visible(self)` | L87 | 1 |
+| `LinkFields.is_visible` | `is_visible(self)` | L87 | 2 |
 | `Menu.__str__` | `__str__(self)` | L113 | 0 |
 
 ## [`navigation/services.py`](../navigation/services.py)
@@ -290,13 +428,119 @@ Quick-reference catalog of function and method signatures, arguments, and return
 | :--- | :--- | :--- | :--- |
 | `setExpanded` | `setExpanded(button, target, expanded)` | L5 | 0 |
 
+## [`tests/assistant/llm/fakes.py`](../tests/assistant/llm/fakes.py)
+
+### Classes
+- **`class ScriptedTransport`** (L73)
+  *Returns the scripted responses in order (an Exception item is raised instead).*
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `settings` | `settings() -> LLMSettings` | L16 | 4 |
+| `_sse` | `_sse(chunks: list[dict]) -> bytes` | L30 | 1 |
+| `reply` | `reply(content: str \| None) -> httpx.Response` | L35 | 24 |
+| `make_client` | `make_client() -> tuple[ChatClient, ScriptedTransport]` | L95 | 14 |
+| `ScriptedTransport.__init__` | `__init__(self)` | L76 | 2 |
+| `ScriptedTransport._handle` | `_handle(self, request: httpx.Request) -> httpx.Response` | L81 | 0 |
+| `ScriptedTransport.bodies` | `bodies(self) -> list[dict]` | L91 | 0 |
+
+### Types & Interfaces
+- `type_alias FAKE_KEY` (L12)
+- `type_alias MODEL` (L13)
+
+## [`tests/assistant/llm/test_client.py`](../tests/assistant/llm/test_client.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `run` | `run(client)` | L14 | 27 |
+| `test_streams_deltas_then_result_with_usage` | `test_streams_deltas_then_result_with_usage()` | L19 | 0 |
+| `test_request_carries_model_max_tokens_stream_and_auth` | `test_request_carries_model_max_tokens_stream_and_auth()` | L30 | 0 |
+| `test_no_auth_header_without_key` | `test_no_auth_header_without_key()` | L45 | 0 |
+| `test_explicit_connect_and_read_timeouts` | `test_explicit_connect_and_read_timeouts()` | L51 | 0 |
+| `test_tool_call_arguments_are_assembled_from_chunks` | `test_tool_call_arguments_are_assembled_from_chunks()` | L57 | 0 |
+| `test_refusal_is_reported` | `test_refusal_is_reported()` | L66 | 0 |
+| `test_transient_failure_is_retried` | `test_transient_failure_is_retried(failure)` | L86 | 0 |
+| `test_backoff_is_exponential_and_bounded_by_max_retries` | `test_backoff_is_exponential_and_bounded_by_max_retries()` | L96 | 0 |
+| `test_retry_after_header_is_honoured` | `test_retry_after_header_is_honoured()` | L109 | 0 |
+| `test_client_errors_fail_fast_without_retry` | `test_client_errors_fail_fast_without_retry(status)` | L119 | 0 |
+| `test_400_reports_the_provider_message` | `test_400_reports_the_provider_message()` | L132 | 0 |
+| `test_401_does_not_echo_the_provider_body` | `test_401_does_not_echo_the_provider_body()` | L138 | 0 |
+| `test_malformed_stream_is_a_typed_error` | `test_malformed_stream_is_a_typed_error()` | L147 | 0 |
+| `test_log_has_model_latency_tokens_but_no_key_or_prompt` | `test_log_has_model_latency_tokens_but_no_key_or_prompt(caplog)` | L158 | 0 |
+
+### Types & Interfaces
+- `type_alias MESSAGES` (L11)
+
+## [`tests/assistant/llm/test_command.py`](../tests/assistant/llm/test_command.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `use_model` | `use_model(monkeypatch)` | L18 | 2 |
+| `test_streams_tools_and_prints_the_validated_suggestion` | `test_streams_tools_and_prints_the_validated_suggestion(monkeypatch, seeded)` | L29 | 0 |
+| `test_contract_error_becomes_a_command_error` | `test_contract_error_becomes_a_command_error(monkeypatch, seeded)` | L56 | 0 |
+
+## [`tests/assistant/llm/test_suggester.py`](../tests/assistant/llm/test_suggester.py)
+
+### Classes
+- **`class SlugArgs`** (L43)
+- **`class Recorder`** (L48)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `answer` | `answer()` | L28 | 2 |
+| `item` | `item(page_id, title, action, children)` | L32 | 2 |
+| `build` | `build()` | L58 | 14 |
+| `run` | `run(suggester)` | L69 | 27 |
+| `kinds` | `kinds(events)` | L73 | 2 |
+| `test_structured_output_is_parsed_into_a_validated_suggestion` | `test_structured_output_is_parsed_into_a_validated_suggestion()` | L85 | 0 |
+| `test_json_schema_is_sent_for_constrained_decoding` | `test_json_schema_is_sent_for_constrained_decoding()` | L99 | 0 |
+| `test_validation_retry_feeds_the_error_back_and_recovers` | `test_validation_retry_feeds_the_error_back_and_recovers(bad, hint)` | L129 | 0 |
+| `test_validation_retries_are_bounded` | `test_validation_retries_are_bounded()` | L145 | 0 |
+| `test_refusal_is_a_typed_error_without_retry` | `test_refusal_is_a_typed_error_without_retry()` | L154 | 0 |
+| `test_truncated_answer_is_a_typed_error_without_retry` | `test_truncated_answer_is_a_typed_error_without_retry()` | L162 | 0 |
+| `test_valid_tool_call_runs_and_its_result_goes_back_to_the_model` | `test_valid_tool_call_runs_and_its_result_goes_back_to_the_model()` | L173 | 0 |
+| `test_unknown_tool_is_blocked_with_a_structured_error_and_the_loop_continues` | `test_unknown_tool_is_blocked_with_a_structured_error_and_the_loop_continues()` | L189 | 0 |
+| `test_invalid_tool_arguments_are_rejected_before_execution` | `test_invalid_tool_arguments_are_rejected_before_execution(arguments)` | L208 | 0 |
+| `test_max_tool_rounds_then_the_model_must_answer` | `test_max_tool_rounds_then_the_model_must_answer()` | L220 | 0 |
+| `test_tool_calls_beyond_the_limit_are_a_contract_error` | `test_tool_calls_beyond_the_limit_are_a_contract_error()` | L233 | 0 |
+| `test_long_tool_output_is_truncated` | `test_long_tool_output_is_truncated()` | L244 | 0 |
+| `test_a_crashing_tool_returns_an_error_instead_of_raising` | `test_a_crashing_tool_returns_an_error_instead_of_raising()` | L258 | 0 |
+| `test_events_stream_in_order_before_the_final_result` | `test_events_stream_in_order_before_the_final_result()` | L276 | 0 |
+| `Recorder.__init__` | `__init__(self, result)` | L49 | 3 |
+| `Recorder.__call__` | `__call__(self, args)` | L53 | 0 |
+
+### Types & Interfaces
+- `type_alias PAGES` (L19)
+- `type_alias CURRENT` (L25)
+- `type_alias VALID` (L36)
+
+## [`tests/assistant/llm/test_tools.py`](../tests/assistant/llm/test_tools.py)
+
+### Functions & Methods
+| Symbol | Signature | Line | Callers |
+| :--- | :--- | :--- | :--- |
+| `registry` | `registry()` | L14 | 0 |
+| `call` | `call(registry, name, arguments)` | L18 | 6 |
+| `test_only_allowlisted_tools_are_offered` | `test_only_allowlisted_tools_are_offered(registry)` | L23 | 0 |
+| `test_list_pages_root_and_children` | `test_list_pages_root_and_children(registry, seeded)` | L30 | 0 |
+| `test_draft_and_hidden_pages_never_reach_the_model` | `test_draft_and_hidden_pages_never_reach_the_model(registry, seeded)` | L43 | 0 |
+| `test_get_menu_returns_current_items` | `test_get_menu_returns_current_items(registry, seeded)` | L56 | 0 |
+| `test_unknown_menu_is_a_tool_error` | `test_unknown_menu_is_a_tool_error(registry, seeded)` | L69 | 0 |
+| `test_injection_in_menu_slug_is_rejected_before_execution` | `test_injection_in_menu_slug_is_rejected_before_execution(registry, seeded, slug)` | L77 | 0 |
+| `test_bad_parent_id_is_rejected_before_execution` | `test_bad_parent_id_is_rejected_before_execution(registry, seeded, parent_id)` | L83 | 0 |
+| `test_current_menu_page_ids_cover_both_levels` | `test_current_menu_page_ids_cover_both_levels(seeded)` | L88 | 0 |
+
 ## [`tests/assistant/test_guards.py`](../tests/assistant/test_guards.py)
 
 ### Functions & Methods
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
-| `run` | `run()` | L29 | 2 |
-| `rejected` | `rejected()` | L34 | 12 |
+| `run` | `run()` | L29 | 27 |
+| `rejected` | `rejected()` | L34 | 13 |
 | `test_valid_suggestion_passes_and_is_normalized` | `test_valid_suggestion_passes_and_is_normalized()` | L43 | 0 |
 | `test_use_case_passes_page_snapshot_to_the_port` | `test_use_case_passes_page_snapshot_to_the_port()` | L54 | 0 |
 | `test_external_url_is_rejected_even_with_a_valid_page` | `test_external_url_is_rejected_even_with_a_valid_page(url)` | L73 | 0 |
@@ -311,6 +555,11 @@ Quick-reference catalog of function and method signatures, arguments, and return
 | `test_flood_of_top_level_items_is_rejected` | `test_flood_of_top_level_items_is_rejected()` | L127 | 0 |
 | `test_flood_of_children_is_rejected` | `test_flood_of_children_is_rejected()` | L132 | 0 |
 | `test_oversized_reasoning_is_rejected` | `test_oversized_reasoning_is_rejected()` | L140 | 0 |
+| `run_with_menu` | `run_with_menu()` | L148 | 2 |
+| `test_action_must_match_the_current_menu` | `test_action_must_match_the_current_menu(page_id, action)` | L158 | 0 |
+| `test_consistent_actions_pass` | `test_consistent_actions_pass()` | L164 | 0 |
+| `test_unknown_action_is_rejected` | `test_unknown_action_is_rejected()` | L172 | 0 |
+| `test_confidence_out_of_range_is_rejected` | `test_confidence_out_of_range_is_rejected(confidence)` | L177 | 0 |
 
 ### Types & Interfaces
 - `type_alias PAGES` (L20)
@@ -321,12 +570,12 @@ Quick-reference catalog of function and method signatures, arguments, and return
 | Symbol | Signature | Line | Callers |
 | :--- | :--- | :--- | :--- |
 | `clean_env` | `clean_env(monkeypatch)` | L15 | 0 |
-| `test_defaults_need_no_key` | `test_defaults_need_no_key()` | L20 | 0 |
-| `test_empty_key_from_env_example_means_no_key` | `test_empty_key_from_env_example_means_no_key(monkeypatch)` | L26 | 0 |
-| `test_key_from_env_is_masked_in_repr_str_and_logs` | `test_key_from_env_is_masked_in_repr_str_and_logs(monkeypatch, caplog)` | L31 | 0 |
-| `test_invalid_key_error_does_not_contain_the_key` | `test_invalid_key_error_does_not_contain_the_key(monkeypatch, caplog)` | L45 | 0 |
-| `test_error_on_another_field_does_not_echo_the_key` | `test_error_on_another_field_does_not_echo_the_key(monkeypatch)` | L61 | 0 |
-| `test_masking_is_what_protects_the_key` | `test_masking_is_what_protects_the_key(monkeypatch)` | L72 | 0 |
+| `test_defaults_need_no_key` | `test_defaults_need_no_key()` | L28 | 0 |
+| `test_empty_key_from_env_example_means_no_key` | `test_empty_key_from_env_example_means_no_key(monkeypatch)` | L34 | 0 |
+| `test_key_from_env_is_masked_in_repr_str_and_logs` | `test_key_from_env_is_masked_in_repr_str_and_logs(monkeypatch, caplog)` | L39 | 0 |
+| `test_invalid_key_error_does_not_contain_the_key` | `test_invalid_key_error_does_not_contain_the_key(monkeypatch, caplog)` | L53 | 0 |
+| `test_error_on_another_field_does_not_echo_the_key` | `test_error_on_another_field_does_not_echo_the_key(monkeypatch)` | L69 | 0 |
+| `test_masking_is_what_protects_the_key` | `test_masking_is_what_protects_the_key(monkeypatch)` | L80 | 0 |
 
 ### Types & Interfaces
 - `type_alias FAKE_KEY` (L11)

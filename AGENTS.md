@@ -38,6 +38,9 @@ make run                # override port: make run PORT=8010
 # Schema changes
 make migrations && make migrate
 
+# AI menu suggestion, streamed (needs LLM_* in .env; tests never call the model)
+make suggest-menu MENU=main
+
 # Whole stack in Docker (web + db)
 make build && make up
 ```
@@ -104,7 +107,11 @@ For in-depth details, see the [`context/`](./context/) directory:
 | `assistant/domain/ports.py` | `MenuSuggesterPort`: the only way to reach an AI model | Port |
 | `assistant/domain/guards.py` | `validate_suggestion`: guardrail for untrusted model output | Core Hub |
 | `assistant/application/suggest_menu.py` | `suggest_menu` use case: port + guardrail | Use case |
-| `assistant/infrastructure/` | Page-tree loader, `FakeMenuSuggester`, `LLMSettings` (secret-safe) | Adapter |
+| `assistant/infrastructure/` | Page-tree / menu loaders, `FakeMenuSuggester`, `LLMSettings` (secret-safe) | Adapter |
+| `assistant/infrastructure/llm/suggester.py` | `OpenAICompatSuggester`: tool loop, structured output, self-correction ([spec](./docs/specs/03-llm-assistant.md)) | Adapter |
+| `assistant/infrastructure/llm/client.py` | `ChatClient`: httpx SSE client, timeouts, retries, `max_tokens`, metrics log | Adapter |
+| `assistant/infrastructure/llm/tools.py` | `ToolRegistry` allowlist + `list_pages` / `get_menu` read-only tools | Adapter |
+| `assistant/management/commands/suggest_menu.py` | `suggest_menu` command (`make suggest-menu`): streams to the terminal | Entrypoint |
 
 ---
 
@@ -148,6 +155,9 @@ Follow these rules on every task:
 - **Never suppress security findings:** no `# noqa: S...`, `# nosec`, ignored gitleaks or
   pip-audit results, or skipped negative tests, unless the user approves a written reason.
 - **Model output is untrusted:** validate it (guardrail) before it touches the DB, HTML or tools.
+- **LLM tools:** new tools go into `ToolRegistry` only, read-only by default, with an
+  `extra="forbid"` Pydantic args model and a negative test; never expose draft/hidden pages,
+  URLs or secrets in tool output. Tests must never call a real model (use `ScriptedTransport`).
 
 ---
 
