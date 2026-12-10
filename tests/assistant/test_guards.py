@@ -179,3 +179,20 @@ def test_confidence_out_of_range_is_rejected(confidence):
     with pytest.raises(SuggestionRejected) as exc:
         suggest_menu("main", PAGES, fake)
     assert exc.value.code == "bad_confidence"
+
+
+def test_all_action_mismatches_are_reported_in_one_error():
+    """A model fixes every mismatch in one retry only if it hears about all of them."""
+    item = SuggestedItem(
+        title="About",
+        page_id=2,
+        action="add",
+        children=(SuggestedItem(title="Services", page_id=3, action="keep"),),
+    )
+    with pytest.raises(SuggestionRejected) as exc:
+        run_with_menu(item, SuggestedItem(title="Home", page_id=1, action="add"))
+    message = str(exc.value)
+    assert exc.value.code == "action_mismatch"
+    assert "page 2: 'add' should be keep or rename" in message
+    assert "page 3: 'keep' should be add" in message
+    assert "page 1" not in message  # page 1 is not in the menu, so 'add' is right

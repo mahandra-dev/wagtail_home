@@ -24,6 +24,7 @@ class Command(BaseCommand):
         self.stdout.write(
             f'Asking {suggester.client.settings.model} for menu "{slug}"...', self.style.HTTP_INFO
         )
+        self.stdout.flush()
         try:
             for event in stream_menu_suggestion(
                 slug, load_page_nodes(), suggester, current_menu_page_ids(slug)
@@ -41,7 +42,6 @@ class Command(BaseCommand):
             out.write(f"<- {event.data['name']}: {status}, {event.data['chars']} chars")
         elif event.kind == "delta":
             out.write(event.data["text"], ending="")
-            out.flush()
         elif event.kind == "retry":
             out.write(
                 f"\n!! rejected (attempt {event.data['attempt']}): {event.data['error']}",
@@ -50,6 +50,7 @@ class Command(BaseCommand):
         elif event.kind == "done":
             out.write("")
             self._summary(event.suggestion, event.data)
+        out.flush()  # keep events in order with the log lines on stderr
 
     def _summary(self, suggestion: MenuSuggestion, data: dict):
         out = self.stdout

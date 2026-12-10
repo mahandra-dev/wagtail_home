@@ -26,9 +26,7 @@ MAX_REASONING_LENGTH = 1000
 ACTIONS: tuple[Action, ...] = get_args(Action)
 
 
-def _check_item(
-    item: SuggestedItem, pages: dict[int, PageNode], seen: set[int], current: frozenset[int]
-) -> SuggestedItem:
+def _check_item(item: SuggestedItem, pages: dict[int, PageNode], seen: set[int]) -> SuggestedItem:
     if item.action not in ACTIONS:
         raise SuggestionRejected("bad_action", f"Action must be one of {', '.join(ACTIONS)}.")
     if item.url is not None:
@@ -43,12 +41,6 @@ def _check_item(
     if item.page_id in seen:
         raise SuggestionRejected("duplicate_page", f"Page {item.page_id} is suggested twice.")
     seen.add(item.page_id)
-    in_menu = item.page_id in current
-    if (item.action == "add" and in_menu) or (item.action in ("keep", "rename") and not in_menu):
-        state = "already in" if in_menu else "not in"
-        raise SuggestionRejected(
-            "action_mismatch", f"Page {item.page_id} is {state} the menu; '{item.action}' is wrong."
-        )
 
     title = normalize_link_title(item.title)
     if not title:
@@ -56,6 +48,21 @@ def _check_item(
     if len(title) > MAX_TITLE_LENGTH:
         raise SuggestionRejected("title_too_long", f"Titles are limited to {MAX_TITLE_LENGTH}.")
     return replace(item, title=title)
+
+
+def _check_actions(items: Iterable[SuggestedItem], current: frozenset[int]) -> None:
+    """All action/menu mismatches at once, so a model can fix them in a single retry."""
+    problems = []
+    for item in items:
+        in_menu = item.page_id in current
+        if (item.action == "add") == in_menu:
+            expected = "keep or rename" if in_menu else "add"
+            problems.append(f"page {item.page_id}: '{item.action}' should be {expected}")
+    if problems:
+        raise SuggestionRejected(
+            "action_mismatch",
+            "Actions do not match the current menu (" + "; ".join(problems) + ").",
+        )
 
 
 def _check_count(items: Iterable[SuggestedItem], limit: int) -> None:
@@ -84,7 +91,7 @@ def validate_suggestion(
         for child in item.children:
             if child.children:
                 raise SuggestionRejected("too_deep", "Menus allow one dropdown level only.")
-            children.append(_check_item(child, by_id, seen, current_page_ids))
-        checked = _check_item(item, by_id, seen, current_page_ids)
-        items.append(replace(checked, children=tuple(children)))
+            children.append(_check_item(child, by_id, seen))
+        items.append(replace(_check_item(item, by_id, seen), children=tuple(children)))
+    _check_actions([entry for item in items for entry in (item, *item.children)], current_page_ids)
     return replace(suggestion, items=tuple(items))
