@@ -1,15 +1,19 @@
-"""Fake suggester for tests and offline runs: returns a scripted suggestion."""
+"""Fake suggester for tests and offline runs: streams a scripted suggestion."""
 
-from assistant.domain.models import MenuSuggestion, SuggestionRequest
+from collections.abc import Iterator
+
+from assistant.domain.models import MenuSuggestion, SuggestionEvent, SuggestionRequest
 
 
 class FakeMenuSuggester:
     """Implements `MenuSuggesterPort`; records every request it receives."""
 
-    def __init__(self, response: MenuSuggestion):
+    def __init__(self, response: MenuSuggestion, events: tuple[SuggestionEvent, ...] = ()):
         self.response = response
+        self.events = events
         self.requests: list[SuggestionRequest] = []
 
-    def suggest(self, request: SuggestionRequest) -> MenuSuggestion:
+    def stream(self, request: SuggestionRequest) -> Iterator[SuggestionEvent]:
         self.requests.append(request)
-        return self.response
+        yield from self.events
+        yield SuggestionEvent("done", suggestion=self.response)

@@ -17,7 +17,9 @@ class LLMSettings(BaseSettings):
     api_key: SecretStr | None = None
     model: str = Field(default="qwen2.5:7b", min_length=1, max_length=100)
     timeout_seconds: float = Field(default=30.0, gt=0, le=120)
-    max_tokens: int = Field(default=1024, ge=1, le=8192)
+    max_tokens: int = Field(default=1024, ge=1, le=8192)  # LLM10: always sent to the provider
+    max_retries: int = Field(default=2, ge=0, le=5)  # transient errors only (429, 5xx, network)
+    max_tool_rounds: int = Field(default=3, ge=1, le=5)
 
     @field_validator("api_key")
     @classmethod

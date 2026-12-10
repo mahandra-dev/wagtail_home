@@ -6,23 +6,31 @@ Rules (docs/security/threat-model.md):
 - every page must exist in the snapshot and be live with `show_in_menus` (no leaking of
   draft or hidden pages);
 - one nesting level, no duplicate pages, a visible title of bounded length;
+- the action must fit the current menu: `add` only for pages not in it yet, `keep` / `rename`
+  only for pages already in it (a cross-field invariant JSON Schema cannot express);
 - hard size limits on items and reasoning (LLM10: unbounded consumption).
 """
 
 from collections.abc import Iterable
 from dataclasses import replace
+from typing import get_args
 
 from assistant.domain.errors import SuggestionRejected
-from assistant.domain.models import MenuSuggestion, PageNode, SuggestedItem
+from assistant.domain.models import Action, MenuSuggestion, PageNode, SuggestedItem
 from navigation.text import normalize_link_title
 
 MAX_TOP_LEVEL_ITEMS = 8
 MAX_CHILDREN_PER_ITEM = 8
 MAX_TITLE_LENGTH = 60
 MAX_REASONING_LENGTH = 1000
+ACTIONS: tuple[Action, ...] = get_args(Action)
 
 
-def _check_item(item: SuggestedItem, pages: dict[int, PageNode], seen: set[int]) -> SuggestedItem:
+def _check_item(
+    item: SuggestedItem, pages: dict[int, PageNode], seen: set[int], current: frozenset[int]
+) -> SuggestedItem:
+    if item.action not in ACTIONS:
+        raise SuggestionRejected("bad_action", f"Action must be one of {', '.join(ACTIONS)}.")
     if item.url is not None:
         raise SuggestionRejected("external_url", "Suggestions may only link to internal pages.")
     if item.page_id is None:
@@ -35,6 +43,12 @@ def _check_item(item: SuggestedItem, pages: dict[int, PageNode], seen: set[int])
     if item.page_id in seen:
         raise SuggestionRejected("duplicate_page", f"Page {item.page_id} is suggested twice.")
     seen.add(item.page_id)
+    in_menu = item.page_id in current
+    if (item.action == "add" and in_menu) or (item.action in ("keep", "rename") and not in_menu):
+        state = "already in" if in_menu else "not in"
+        raise SuggestionRejected(
+            "action_mismatch", f"Page {item.page_id} is {state} the menu; '{item.action}' is wrong."
+        )
 
     title = normalize_link_title(item.title)
     if not title:
@@ -49,8 +63,14 @@ def _check_count(items: Iterable[SuggestedItem], limit: int) -> None:
         raise SuggestionRejected("too_many_items", f"At most {limit} items per level.")
 
 
-def validate_suggestion(suggestion: MenuSuggestion, pages: Iterable[PageNode]) -> MenuSuggestion:
+def validate_suggestion(
+    suggestion: MenuSuggestion,
+    pages: Iterable[PageNode],
+    current_page_ids: frozenset[int] = frozenset(),
+) -> MenuSuggestion:
     """Return a normalized copy of `suggestion` or raise `SuggestionRejected`."""
+    if not 0.0 <= suggestion.confidence <= 1.0:
+        raise SuggestionRejected("bad_confidence", "Confidence must be between 0 and 1.")
     if len(suggestion.reasoning) > MAX_REASONING_LENGTH:
         raise SuggestionRejected("reasoning_too_long", "Reasoning is too long.")
     _check_count(suggestion.items, MAX_TOP_LEVEL_ITEMS)
@@ -64,6 +84,7 @@ def validate_suggestion(suggestion: MenuSuggestion, pages: Iterable[PageNode]) -
         for child in item.children:
             if child.children:
                 raise SuggestionRejected("too_deep", "Menus allow one dropdown level only.")
-            children.append(_check_item(child, by_id, seen))
-        items.append(replace(_check_item(item, by_id, seen), children=tuple(children)))
+            children.append(_check_item(child, by_id, seen, current_page_ids))
+        checked = _check_item(item, by_id, seen, current_page_ids)
+        items.append(replace(checked, children=tuple(children)))
     return replace(suggestion, items=tuple(items))
