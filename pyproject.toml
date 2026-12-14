@@ -7,6 +7,7 @@ dependencies = [
     "django>=5.2,<5.3",
     "django-environ>=0.12",
     "gunicorn>=23",
+    "httpx>=0.29.0",
     "psycopg[binary]>=3.2",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
@@ -87,10 +88,10 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Assistant layers: infrastructure -> application -> domain"
+name = "Assistant layers: management -> infrastructure -> application -> domain"
 type = "layers"
 containers = ["assistant"]
-layers = ["infrastructure", "application", "domain"]
+layers = ["management", "infrastructure", "application", "domain"]
 
 [[tool.importlinter.contracts]]
 name = "Site apps do not depend on the assistant"

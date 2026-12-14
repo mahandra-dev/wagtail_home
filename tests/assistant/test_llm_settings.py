@@ -13,7 +13,15 @@ FAKE_KEY = "sk-test-DO-NOT-LEAK-0123456789abcdef"
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    for name in ("BASE_URL", "API_KEY", "MODEL", "TIMEOUT_SECONDS", "MAX_TOKENS"):
+    for name in (
+        "BASE_URL",
+        "API_KEY",
+        "MODEL",
+        "TIMEOUT_SECONDS",
+        "MAX_TOKENS",
+        "MAX_RETRIES",
+        "MAX_TOOL_ROUNDS",
+    ):
         monkeypatch.delenv(f"LLM_{name}", raising=False)
 
 

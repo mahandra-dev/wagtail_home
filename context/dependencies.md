@@ -46,6 +46,7 @@ Runtime (`[project.dependencies]` in `pyproject.toml`, locked in `uv.lock`):
 | `whitenoise` | `>=6.8` | Static files in prod | `config/settings/prod.py` |
 | `gunicorn` | `>=23` | WSGI server in Docker image | `Dockerfile` |
 | `pydantic` | `>=2.14.4` | Validation (infrastructure only, never in `assistant.domain`) | `assistant/infrastructure/llm/settings.py` |
+| `httpx` | `>=0.29.0` | HTTP client for the OpenAI-compatible LLM API (SSE streaming, timeouts, `MockTransport` in tests) | `assistant/infrastructure/llm/client.py` |
 | `pydantic-settings` | `>=2.16.4` | `LLMSettings` from `LLM_*` env vars, `SecretStr` key | `assistant/infrastructure/llm/settings.py` |
 
 Dev (`[dependency-groups] dev`):
@@ -68,5 +69,5 @@ Tools run without being dependencies (`make security`): `gitleaks` v8.30.1 (Dock
 - **Reverse proxy (prod)** — terminates TLS, must send `X-Forwarded-Proto`.
 - **Docker images** — `python:3.12-slim-bookworm`, `ghcr.io/astral-sh/uv:0.8`.
 - **Tooling** — `uv` (deps/venv), Docker Compose, GNU/BSD `make`.
-- **LLM provider (W3)** — OpenAI-compatible endpoint from `LLM_BASE_URL` (local Ollama by default); key in `LLM_API_KEY`. Not contacted by tests.
+- **LLM provider** — OpenAI-compatible `/chat/completions` at `LLM_BASE_URL` (OpenAI `gpt-4o-mini` or local Ollama); key in `LLM_API_KEY`. Used only by `suggest_menu`; never contacted by tests.
 - **CI** — GitHub Actions `.github/workflows/ci.yml`: Postgres 17 service + `make ci`.
